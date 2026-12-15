@@ -1,5 +1,5 @@
 -- =============================================================================
--- Repara · Esquema inicial multiempresa
+-- Fixly · Esquema inicial multiempresa
 -- -----------------------------------------------------------------------------
 -- Cada empresa (company) tiene sus propios clientes, electrodomésticos,
 -- reparaciones y presupuestos. Los usuarios pertenecen a una empresa a través

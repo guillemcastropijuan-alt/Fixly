@@ -1,4 +1,4 @@
-# Repara
+# Fixly
 
 App web (PWA) para técnicos de reparación de electrodomésticos: clientes, electrodomésticos y reparaciones desde el móvil, en pocos toques.
 

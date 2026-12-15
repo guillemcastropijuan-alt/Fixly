@@ -29,7 +29,7 @@ export interface DataApi extends State {
   resetDemo(): void
 }
 
-const STORAGE_KEY = 'repara-demo-v1'
+const STORAGE_KEY = 'fixly-demo-v1'
 
 const initialState = (): State => ({
   company: mockCompany,

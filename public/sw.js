@@ -4,7 +4,7 @@
 // - Recursos estáticos con hash (/assets/*): caché primero.
 // - Peticiones a Supabase u otros dominios: nunca se cachean.
 
-const CACHE = 'repara-v1'
+const CACHE = 'fixly-v1'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])))
