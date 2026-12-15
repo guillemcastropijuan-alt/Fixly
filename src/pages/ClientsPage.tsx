@@ -1,0 +1,58 @@
+import { useMemo, useState } from 'react'
+import { useData } from '../data/store'
+import { matches } from '../lib/format'
+import { OPEN } from '../lib/status'
+import { EmptyState, Fab, List, ListRow, PageHeader, SearchInput } from '../components/ui'
+
+function initials(name: string) {
+  return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+}
+
+export function ClientsPage() {
+  const { clients, repairs } = useData()
+  const [query, setQuery] = useState('')
+
+  const list = useMemo(
+    () =>
+      clients
+        .filter((c) => matches(query, c.name, c.phone, c.address, c.city, c.email))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    [clients, query],
+  )
+  const openByClient = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const r of repairs) if (OPEN.includes(r.status)) m.set(r.clientId, (m.get(r.clientId) ?? 0) + 1)
+    return m
+  }, [repairs])
+
+  return (
+    <>
+      <PageHeader title="Clientes" subtitle={`${clients.length} clientes`} />
+      <div className="px-4 md:px-0">
+        <SearchInput value={query} onChange={setQuery} placeholder="Nombre, teléfono o dirección" />
+        <div className="mt-4">
+          {list.length ? (
+            <List>
+              {list.map((c) => {
+                const open = openByClient.get(c.id)
+                return (
+                  <ListRow
+                    key={c.id}
+                    to={`/clientes/${c.id}`}
+                    leading={<span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-bold text-brand">{initials(c.name)}</span>}
+                    title={c.name}
+                    detail={`${c.phone} · ${c.city}`}
+                    right={open ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">{open} abierta{open > 1 ? 's' : ''}</span> : undefined}
+                  />
+                )
+              })}
+            </List>
+          ) : (
+            <EmptyState icon="users" title="Sin resultados" text="Prueba con otro nombre o teléfono." />
+          )}
+        </div>
+      </div>
+      <Fab to="/clientes/nuevo" label="Cliente" />
+    </>
+  )
+}

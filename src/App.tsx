@@ -1,0 +1,48 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { DataProvider } from './data/store'
+import { Layout } from './components/Layout'
+import { HomePage } from './pages/HomePage'
+import { ClientsPage } from './pages/ClientsPage'
+import { ClientDetailPage } from './pages/ClientDetailPage'
+import { NewClientPage } from './pages/NewClientPage'
+import { AppliancesPage } from './pages/AppliancesPage'
+import { ApplianceDetailPage } from './pages/ApplianceDetailPage'
+import { NewAppliancePage } from './pages/NewAppliancePage'
+import { RepairsPage } from './pages/RepairsPage'
+import { RepairDetailPage } from './pages/RepairDetailPage'
+import { NewRepairPage } from './pages/NewRepairPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { EmptyState, PageHeader } from './components/ui'
+
+export default function App() {
+  return (
+    <DataProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<HomePage />} />
+            <Route path="clientes" element={<ClientsPage />} />
+            <Route path="clientes/nuevo" element={<NewClientPage />} />
+            <Route path="clientes/:id" element={<ClientDetailPage />} />
+            <Route path="electrodomesticos" element={<AppliancesPage />} />
+            <Route path="electrodomesticos/nuevo" element={<NewAppliancePage />} />
+            <Route path="electrodomesticos/:id" element={<ApplianceDetailPage />} />
+            <Route path="reparaciones" element={<RepairsPage />} />
+            <Route path="reparaciones/nueva" element={<NewRepairPage />} />
+            <Route path="reparaciones/:id" element={<RepairDetailPage />} />
+            <Route path="ajustes" element={<SettingsPage />} />
+            <Route
+              path="*"
+              element={
+                <>
+                  <PageHeader title="No encontrado" back />
+                  <EmptyState icon="search" title="Esta página no existe" />
+                </>
+              }
+            />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </DataProvider>
+  )
+}

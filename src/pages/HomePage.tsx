@@ -1,0 +1,67 @@
+import { Link } from 'react-router-dom'
+import { useData } from '../data/store'
+import { IN_PROGRESS } from '../lib/status'
+import { Icon } from '../components/Icon'
+import { RepairRow } from '../components/RepairRow'
+import { LinkButton, List, PageHeader, Section } from '../components/ui'
+
+function greeting() {
+  const h = new Date().getHours()
+  if (h < 14) return 'Buenos días'
+  if (h < 21) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+export function HomePage() {
+  const { repairs, company } = useData()
+
+  const pending = repairs.filter((r) => r.status === 'pendiente').length
+  const inProgress = repairs.filter((r) => IN_PROGRESS.includes(r.status)).length
+  const finished = repairs.filter((r) => r.status === 'finalizada').length
+  const latest = [...repairs].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
+
+  const stats = [
+    { label: 'Pendientes', value: pending, filter: 'pendientes', tone: 'text-amber-600' },
+    { label: 'En curso', value: inProgress, filter: 'en-curso', tone: 'text-indigo-600' },
+    { label: 'Finalizadas', value: finished, filter: 'finalizadas', tone: 'text-emerald-600' },
+  ]
+
+  return (
+    <>
+      <PageHeader title={greeting()} subtitle={company.name} />
+      <div className="px-4 md:px-0">
+        <div className="mt-2 grid grid-cols-3 gap-2.5">
+          {stats.map((s) => (
+            <Link
+              key={s.label}
+              to={`/reparaciones?filtro=${s.filter}`}
+              className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-200/80 active:bg-slate-50"
+            >
+              <div className={`text-3xl font-bold tabular-nums ${s.tone}`}>{s.value}</div>
+              <div className="mt-0.5 text-[0.8rem] font-medium text-slate-600">{s.label}</div>
+            </Link>
+          ))}
+        </div>
+
+        <LinkButton to="/reparaciones/nueva" icon="plus" className="mt-4 h-14 w-full text-lg">
+          Nueva reparación
+        </LinkButton>
+
+        <Section
+          title="Últimas reparaciones"
+          action={
+            <Link to="/reparaciones" className="flex items-center text-sm font-medium text-brand">
+              Ver todas <Icon name="chevronRight" className="size-4" />
+            </Link>
+          }
+        >
+          <List>
+            {latest.map((r) => (
+              <RepairRow key={r.id} repair={r} />
+            ))}
+          </List>
+        </Section>
+      </div>
+    </>
+  )
+}

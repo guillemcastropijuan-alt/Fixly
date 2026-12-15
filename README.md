@@ -1,0 +1,101 @@
+# Repara
+
+App web (PWA) para técnicos de reparación de electrodomésticos: clientes, electrodomésticos y reparaciones desde el móvil, en pocos toques.
+
+**Stack:** React + TypeScript + Vite · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage) · Cloudflare Pages.
+
+## Estado actual (fase 1)
+
+- Navegación móvil con barra inferior (y barra lateral en tablet/ordenador).
+- Inicio con resumen (pendientes, en curso, finalizadas), últimas reparaciones y acceso rápido a «Nueva reparación».
+- Clientes: lista con buscador, ficha (llamar, cómo llegar, equipos, historial) y alta.
+- Electrodomésticos: lista con buscador, ficha con historial de reparaciones y alta desde el cliente.
+- Reparaciones: filtros por estado, buscador, ficha editable (se guarda al salir de cada campo) y cambio de estado con un toque.
+- Nueva reparación en 3 pasos en una sola pantalla (cliente → equipo → problema), creando cliente o equipo sobre la marcha.
+- Ajustes: datos de la empresa e IVA por defecto.
+- PWA instalable (manifest, iconos, service worker).
+- Esquema de Supabase multiempresa con RLS, probado.
+
+Sin Supabase configurado, la app arranca en **modo demo** con datos de prueba guardados en el navegador.
+
+### Próximas fases
+
+1. Conectar Supabase: inicio de sesión, alta de empresa y lectura/escritura real.
+2. Presupuestos con conceptos, IVA y PDF.
+3. Parte de trabajo en PDF (descargar y compartir desde el móvil).
+4. Fotos y documentos adjuntos en las reparaciones.
+
+## Requisitos
+
+- Node.js 20 o superior.
+
+## Ejecutar en local
+
+```bash
+npm install
+npm run dev
+```
+
+Abre la dirección que aparece (normalmente http://localhost:5173). Para verlo en el móvil dentro de la misma Wi-Fi: `npm run dev -- --host` y abre la IP que te indique.
+
+Otros comandos:
+
+```bash
+npm run build     # comprueba TypeScript y genera dist/
+npm run preview   # sirve la versión compilada (con service worker)
+npm run lint
+```
+
+## Configurar Supabase
+
+1. Crea un proyecto gratuito en https://supabase.com.
+2. En **SQL Editor**, pega y ejecuta `supabase/migrations/20261216000000_esquema_inicial.sql`.
+3. Copia `.env.example` como `.env.local` y rellena:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)
+
+   Están en **Project Settings → API**.
+
+> **Nunca** uses la clave `service_role` en la app ni la subas a GitHub. La app solo necesita la clave pública; la seguridad la ponen las políticas RLS de la base de datos.
+
+### Cómo está protegida la información
+
+- Cada tabla con datos privados tiene RLS activado.
+- Un usuario solo ve y modifica filas de las empresas a las que pertenece (`company_members`).
+- Las claves foráneas compuestas (`company_id`, `id`) impiden mezclar datos de dos empresas, por ejemplo colgar un equipo de un cliente ajeno.
+- Las empresas solo se crean con la función `create_company()`, que hace propietario al usuario que la llama.
+- Los adjuntos van en un bucket privado con la ruta `<company_id>/<repair_id>/<archivo>`, protegido por las mismas reglas.
+- Los números de reparación (`R-2026-0001`) se generan en la base de datos, por empresa y año.
+
+## Desplegar en Cloudflare Pages
+
+1. Sube el proyecto a GitHub.
+2. En Cloudflare: **Workers & Pages → Create → Pages → Connect to Git** y elige el repositorio.
+3. Configuración de compilación:
+   - Framework preset: **React (Vite)**
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+4. En **Settings → Environment variables**, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (solo cuando tengas Supabase).
+5. Cada `git push` a `main` vuelve a desplegar automáticamente.
+
+Cloudflare Pages sirve `index.html` para cualquier ruta (app de una sola página) siempre que no exista un `404.html`, así que las rutas como `/clientes/123` funcionan al recargar. Las cabeceras están en `public/_headers`.
+
+## Instalar en el móvil
+
+- **iPhone (Safari):** abre la web → botón Compartir → «Añadir a pantalla de inicio».
+- **Android (Chrome):** abre la web → menú ⋮ → «Instalar aplicación».
+
+Se abre a pantalla completa, con su icono y su nombre.
+
+## Estructura
+
+```
+src/
+  components/   piezas reutilizables (UI, navegación, estados, formularios)
+  pages/        una pantalla por archivo
+  data/         almacén de datos (modo demo) y datos de prueba
+  lib/          utilidades: formato, estados, cliente de Supabase
+  types/        tipos de dominio
+public/         manifest, service worker, iconos, cabeceras de Cloudflare
+supabase/       migraciones SQL
+```
