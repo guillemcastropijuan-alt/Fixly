@@ -72,18 +72,16 @@ npm run lint
 - Los adjuntos van en un bucket privado con la ruta `<company_id>/<repair_id>/<archivo>`, protegido por las mismas reglas.
 - Los números de reparación (`R-2026-0001`) se generan en la base de datos, por empresa y año.
 
-## Desplegar en Cloudflare Pages
+## Desplegar en Cloudflare
 
-1. Sube el proyecto a GitHub.
-2. En Cloudflare: **Workers & Pages → Create → Pages → Connect to Git** y elige el repositorio.
-3. Configuración de compilación:
-   - Framework preset: **React (Vite)**
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-4. En **Settings → Environment variables**, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (solo cuando tengas Supabase).
-5. Cada `git push` a `main` vuelve a desplegar automáticamente.
+El proyecto se publica como sitio estático en Cloudflare Workers (configuración en `wrangler.jsonc`).
 
-Cloudflare Pages sirve `index.html` para cualquier ruta (app de una sola página) siempre que no exista un `404.html`, así que las rutas como `/clientes/123` funcionan al recargar. Las cabeceras están en `public/_headers`.
+1. En Cloudflare: **Workers & Pages → Create → Import a repository** y elige este repo.
+2. Build command: `npm run build` · Deploy command: `npx wrangler deploy`.
+3. En **Advanced settings → Build variables** añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Tienen que ser variables de **compilación**: Vite las mete en la app al compilar.
+4. Cada `git push` a `main` vuelve a desplegar automáticamente.
+
+Cualquier ruta (por ejemplo `/clientes/123`) devuelve `index.html`, así que recargar no da error. Las cabeceras están en `public/_headers`.
 
 ## Instalar en el móvil
 
