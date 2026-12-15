@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { useData, useLookup } from '../data/store'
+import { useData, useLookup } from '../data/api'
 import { formatDate, formatMoney } from '../lib/format'
 import { RepairRow } from '../components/RepairRow'
 import { Card, EmptyState, InfoRow, LinkButton, List, PageHeader, Section } from '../components/ui'

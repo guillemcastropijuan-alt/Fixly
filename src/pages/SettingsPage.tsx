@@ -1,33 +1,50 @@
 import { useState } from 'react'
 import type { CompanySettings } from '../types'
-import { useData } from '../data/store'
-import { isSupabaseConfigured } from '../lib/supabase'
+import { useData } from '../data/api'
 import { mockCompany } from '../data/mock'
 import { Button, Card, Field, PageHeader, Section, TextInput } from '../components/ui'
 
 export function SettingsPage() {
-  const { company, updateCompany, resetDemo } = useData()
+  const { mode, company, updateCompany, resetDemo, userEmail, signOut } = useData()
   const [draft, setDraft] = useState(company)
   const set = (k: keyof CompanySettings) => (e: { target: { value: string } }) =>
     setDraft((d) => ({ ...d, [k]: k === 'defaultVat' ? Number(e.target.value) : e.target.value }))
-  const save = () => updateCompany(draft)
+
+  const save = () => {
+    const patch: Partial<CompanySettings> = {}
+    for (const k of Object.keys(draft) as (keyof CompanySettings)[]) if (draft[k] !== company[k]) Object.assign(patch, { [k]: draft[k] })
+    if (!Object.keys(patch).length) return
+    if (patch.name !== undefined && !patch.name.trim()) {
+      setDraft((d) => ({ ...d, name: company.name }))
+      return
+    }
+    updateCompany(patch).catch(() => setDraft(company))
+  }
 
   return (
     <>
       <PageHeader title="Ajustes" />
       <div className="px-4 md:px-0">
-        <Card className={`p-4 ${isSupabaseConfigured ? '' : 'bg-amber-50 ring-amber-200'}`}>
-          <div className="font-semibold">{isSupabaseConfigured ? 'Conectado a Supabase' : 'Modo demo'}</div>
-          <p className="mt-1 text-sm text-slate-600">
-            {isSupabaseConfigured
-              ? 'Los datos se guardarán en tu base de datos.'
-              : 'Estás usando datos de prueba guardados solo en este navegador. Cuando configuremos Supabase se guardarán en la nube.'}
-          </p>
-        </Card>
+        {mode === 'cloud' ? (
+          <Card className="flex items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-medium text-slate-500">Sesión iniciada</div>
+              <div className="truncate font-medium">{userEmail}</div>
+            </div>
+            <Button variant="secondary" className="h-11 shrink-0 px-4 text-sm" onClick={() => signOut?.()}>
+              Cerrar sesión
+            </Button>
+          </Card>
+        ) : (
+          <Card className="bg-amber-50 p-4 ring-amber-200">
+            <div className="font-semibold">Modo demo</div>
+            <p className="mt-1 text-sm text-slate-600">Estás usando datos de prueba guardados solo en este navegador.</p>
+          </Card>
+        )}
 
         <Section title="Datos de la empresa">
           <Card className="space-y-3 p-4">
-            <p className="text-sm text-slate-500">Saldrán en los presupuestos y partes de trabajo.</p>
+            <p className="text-sm text-slate-500">Saldrán en los presupuestos y partes de trabajo. Se guardan solos.</p>
             <Field label="Nombre comercial">
               <TextInput value={draft.name} onChange={set('name')} onBlur={save} />
             </Field>
@@ -39,7 +56,7 @@ export function SettingsPage() {
                 <TextInput type="tel" value={draft.phone} onChange={set('phone')} onBlur={save} />
               </Field>
               <Field label="IVA por defecto (%)">
-                <TextInput type="number" inputMode="decimal" value={draft.defaultVat} onChange={set('defaultVat')} onBlur={save} />
+                <TextInput type="number" inputMode="decimal" min={0} max={100} value={draft.defaultVat} onChange={set('defaultVat')} onBlur={save} />
               </Field>
             </div>
             <Field label="Correo">
@@ -51,7 +68,7 @@ export function SettingsPage() {
           </Card>
         </Section>
 
-        {!isSupabaseConfigured && (
+        {mode === 'demo' && resetDemo && (
           <Section title="Datos de prueba">
             <Button
               variant="secondary"
@@ -68,7 +85,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Fixly · versión 0.1</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Fixly · versión 0.2</p>
       </div>
     </>
   )

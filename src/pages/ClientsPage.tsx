@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useData } from '../data/store'
+import { useData } from '../data/api'
 import { matches } from '../lib/format'
 import { OPEN } from '../lib/status'
 import { EmptyState, Fab, List, ListRow, PageHeader, SearchInput } from '../components/ui'

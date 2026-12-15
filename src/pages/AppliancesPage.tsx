@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useData, useLookup } from '../data/store'
+import { useData, useLookup } from '../data/api'
 import { matches } from '../lib/format'
 import { EmptyState, List, ListRow, PageHeader, SearchInput } from '../components/ui'
 import { Icon } from '../components/Icon'

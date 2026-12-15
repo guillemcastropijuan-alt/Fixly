@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useData } from '../data/store'
+import { useData } from '../data/api'
 import { emptyClient, emptyAppliance } from '../lib/defaults'
 import { matches } from '../lib/format'
 import { Icon } from '../components/Icon'
@@ -23,6 +23,7 @@ export function NewRepairPage() {
   const [newClient, setNewClient] = useState<typeof emptyClient | null>(null)
   const [newAppliance, setNewAppliance] = useState<typeof emptyAppliance | null>(null)
   const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const client = clients.find((c) => c.id === clientId)
   const clientAppliances = appliances.filter((a) => a.clientId === clientId)
@@ -37,12 +38,20 @@ export function NewRepairPage() {
   const applianceReady = Boolean(appliance) || Boolean(newAppliance?.type.trim() && newAppliance.brand.trim())
   const canSave = clientReady && applianceReady && problem.trim().length > 0
 
-  function submit() {
-    if (!canSave) return
-    const cId = client ? client.id : addClient(newClient!).id
-    const aId = appliance ? appliance.id : addAppliance({ ...newAppliance!, clientId: cId }).id
-    const repair = addRepair({ clientId: cId, applianceId: aId, problem: problem.trim() })
-    navigate(`/reparaciones/${repair.id}`, { replace: true })
+  async function submit() {
+    if (!canSave || saving) return
+    setSaving(true)
+    try {
+      // Si algo falla a mitad, lo ya creado queda seleccionado para no duplicarlo al reintentar.
+      const cId = client ? client.id : (await addClient(newClient!)).id
+      if (!client) { setClientId(cId); setNewClient(null) }
+      const aId = appliance ? appliance.id : (await addAppliance({ ...newAppliance!, clientId: cId })).id
+      if (!appliance) { setApplianceId(aId); setNewAppliance(null) }
+      const repair = await addRepair({ clientId: cId, applianceId: aId, problem: problem.trim() })
+      navigate(`/reparaciones/${repair.id}`, { replace: true })
+    } catch {
+      setSaving(false)
+    }
   }
 
   return (
@@ -135,8 +144,8 @@ export function NewRepairPage() {
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-canvas/95 px-4 py-3 backdrop-blur md:static md:mx-auto md:max-w-3xl md:border-0 md:bg-transparent md:px-8">
-        <Button className="h-14 w-full text-lg" disabled={!canSave} onClick={submit} icon="check">
-          Crear reparación
+        <Button className="h-14 w-full text-lg" disabled={!canSave || saving} onClick={submit} icon="check">
+          {saving ? 'Guardando…' : 'Crear reparación'}
         </Button>
       </div>
     </>

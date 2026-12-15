@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useData } from '../data/store'
+import { useData } from '../data/api'
 import { IN_PROGRESS } from '../lib/status'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'

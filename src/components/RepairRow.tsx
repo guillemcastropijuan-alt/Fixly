@@ -1,5 +1,5 @@
 import type { Repair } from '../types'
-import { useLookup } from '../data/store'
+import { useLookup } from '../data/api'
 import { formatShortDate } from '../lib/format'
 import { StatusBadge } from './Status'
 import { Icon } from './Icon'

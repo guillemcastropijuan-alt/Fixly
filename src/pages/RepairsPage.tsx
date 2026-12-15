@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { RepairStatus } from '../types'
-import { useData, useLookup } from '../data/store'
+import { useData, useLookup } from '../data/api'
 import { IN_PROGRESS } from '../lib/status'
 import { matches } from '../lib/format'
 import { RepairRow } from '../components/RepairRow'

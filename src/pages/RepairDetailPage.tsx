@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { Repair } from '../types'
-import { useData, useLookup } from '../data/store'
+import { useData, useLookup, type RepairPatch } from '../data/api'
+
+const EDITABLE = ['problem', 'diagnosis', 'workDone', 'parts', 'laborCost', 'partsCost', 'internalNotes'] as const
 import { formatDate, formatMoney } from '../lib/format'
 import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
@@ -32,14 +34,18 @@ function RepairDetail({ repair }: { repair: Repair }) {
   // Borrador local; se guarda al salir de cada campo (sin botón "Guardar").
   const [draft, setDraft] = useState(repair)
   const set = <K extends keyof Repair>(key: K, value: Repair[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  const save = () => updateRepair(repair.id, draft)
+  const save = () => {
+    const patch: RepairPatch = {}
+    for (const k of EDITABLE) if (draft[k] !== repair[k]) Object.assign(patch, { [k]: draft[k] })
+    if (Object.keys(patch).length) updateRepair(repair.id, patch).catch(() => {})
+  }
   const total = (Number(draft.laborCost) || 0) + (Number(draft.partsCost) || 0)
 
   return (
     <>
       <PageHeader title={repair.reference} subtitle={formatDate(repair.createdAt)} back />
       <div className="px-4 md:px-0">
-        <StatusControl status={repair.status} onChange={(s) => setRepairStatus(repair.id, s)} />
+        <StatusControl status={repair.status} onChange={(s) => setRepairStatus(repair.id, s).catch(() => {})} />
 
         <Card className="mt-4 divide-y divide-slate-100">
           {c && (

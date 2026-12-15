@@ -1,4 +1,4 @@
-import type { NewAppliance, NewClient } from '../data/store'
+import type { NewAppliance, NewClient } from '../data/api'
 
 export type ApplianceDraft = Omit<NewAppliance, 'clientId'>
 

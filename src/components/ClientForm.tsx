@@ -1,4 +1,4 @@
-import type { NewClient } from '../data/store'
+import type { NewClient } from '../data/api'
 import { Field, TextArea, TextInput } from './ui'
 
 /** Formulario de cliente. `compact` oculta los campos opcionales. */

@@ -4,7 +4,7 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 
 **Stack:** React + TypeScript + Vite · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage) · Cloudflare Pages.
 
-## Estado actual (fase 1)
+## Estado actual (fase 2)
 
 - Navegación móvil con barra inferior (y barra lateral en tablet/ordenador).
 - Inicio con resumen (pendientes, en curso, finalizadas), últimas reparaciones y acceso rápido a «Nueva reparación».
@@ -15,15 +15,15 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Ajustes: datos de la empresa e IVA por defecto.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
+- Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
 
 Sin Supabase configurado, la app arranca en **modo demo** con datos de prueba guardados en el navegador.
 
 ### Próximas fases
 
-1. Conectar Supabase: inicio de sesión, alta de empresa y lectura/escritura real.
-2. Presupuestos con conceptos, IVA y PDF.
-3. Parte de trabajo en PDF (descargar y compartir desde el móvil).
-4. Fotos y documentos adjuntos en las reparaciones.
+1. Presupuestos con conceptos, IVA y PDF.
+2. Parte de trabajo en PDF (descargar y compartir desde el móvil).
+3. Fotos y documentos adjuntos en las reparaciones.
 
 ## Requisitos
 
@@ -54,7 +54,12 @@ npm run lint
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)
 
-   Están en **Project Settings → API**.
+   Están en **Project Settings → API Keys**.
+4. En **Authentication → URL Configuration**:
+   - **Site URL:** la dirección donde está publicada la app (por ejemplo `https://fixly.pages.dev`).
+   - **Redirect URLs:** añade esa misma dirección y `http://localhost:5173` para desarrollo.
+
+   Así los enlaces de confirmación de cuenta y de recuperar contraseña llevan de vuelta a la app.
 
 > **Nunca** uses la clave `service_role` en la app ni la subas a GitHub. La app solo necesita la clave pública; la seguridad la ponen las políticas RLS de la base de datos.
 

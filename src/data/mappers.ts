@@ -1,0 +1,107 @@
+import type { Appliance, Client, CompanySettings, Repair, RepairStatus } from '../types'
+import type { NewAppliance, NewClient, RepairPatch } from './api'
+
+// Conversión entre las filas de la base de datos (snake_case) y los tipos de la app.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>
+
+const opt = (v: unknown) => (v === null || v === undefined || v === '' ? undefined : String(v))
+const nul = (v: string | undefined) => (v === undefined || v.trim() === '' ? null : v)
+
+export const toCompany = (r: Row): CompanySettings => ({
+  name: r.name ?? '',
+  taxId: r.tax_id ?? '',
+  phone: r.phone ?? '',
+  email: r.email ?? '',
+  address: r.address ?? '',
+  defaultVat: Number(r.default_vat ?? 21),
+})
+
+export const fromCompany = (c: Partial<CompanySettings>): Row => {
+  const row: Row = {}
+  if (c.name !== undefined) row.name = c.name
+  if (c.taxId !== undefined) row.tax_id = nul(c.taxId)
+  if (c.phone !== undefined) row.phone = nul(c.phone)
+  if (c.email !== undefined) row.email = nul(c.email)
+  if (c.address !== undefined) row.address = nul(c.address)
+  if (c.defaultVat !== undefined) row.default_vat = Number(c.defaultVat) || 0
+  return row
+}
+
+export const toClient = (r: Row): Client => ({
+  id: r.id,
+  name: r.name,
+  phone: r.phone ?? '',
+  email: opt(r.email),
+  address: r.address ?? '',
+  postalCode: r.postal_code ?? '',
+  city: r.city ?? '',
+  notes: opt(r.notes),
+  createdAt: r.created_at,
+})
+
+export const fromClient = (c: NewClient, companyId: string): Row => ({
+  company_id: companyId,
+  name: c.name.trim(),
+  phone: c.phone.trim(),
+  email: nul(c.email ?? ''),
+  address: c.address.trim(),
+  postal_code: c.postalCode.trim(),
+  city: c.city.trim(),
+  notes: nul(c.notes ?? ''),
+})
+
+export const toAppliance = (r: Row): Appliance => ({
+  id: r.id,
+  clientId: r.client_id,
+  type: r.type,
+  brand: r.brand ?? '',
+  model: r.model ?? '',
+  serialNumber: opt(r.serial_number),
+  purchaseDate: opt(r.purchase_date),
+  notes: opt(r.notes),
+  createdAt: r.created_at,
+})
+
+export const fromAppliance = (a: NewAppliance, companyId: string): Row => ({
+  company_id: companyId,
+  client_id: a.clientId,
+  type: a.type.trim(),
+  brand: a.brand.trim(),
+  model: a.model.trim(),
+  serial_number: nul(a.serialNumber ?? ''),
+  purchase_date: nul(a.purchaseDate ?? ''),
+  notes: nul(a.notes ?? ''),
+})
+
+export const toRepair = (r: Row): Repair => ({
+  id: r.id,
+  reference: r.reference,
+  clientId: r.client_id,
+  applianceId: r.appliance_id,
+  createdAt: r.created_at,
+  problem: r.problem ?? '',
+  diagnosis: opt(r.diagnosis),
+  workDone: opt(r.work_done),
+  parts: opt(r.parts),
+  laborCost: Number(r.labor_cost ?? 0),
+  partsCost: Number(r.parts_cost ?? 0),
+  status: r.status as RepairStatus,
+  internalNotes: opt(r.internal_notes),
+})
+
+export const fromRepairPatch = (p: RepairPatch): Row => {
+  const row: Row = {}
+  if (p.clientId !== undefined) row.client_id = p.clientId
+  if (p.applianceId !== undefined) row.appliance_id = p.applianceId
+  if (p.problem !== undefined) row.problem = p.problem
+  if (p.diagnosis !== undefined) row.diagnosis = nul(p.diagnosis)
+  if (p.workDone !== undefined) row.work_done = nul(p.workDone)
+  if (p.parts !== undefined) row.parts = nul(p.parts)
+  if (p.laborCost !== undefined) row.labor_cost = Math.max(0, Number(p.laborCost) || 0)
+  if (p.partsCost !== undefined) row.parts_cost = Math.max(0, Number(p.partsCost) || 0)
+  if (p.status !== undefined) row.status = p.status
+  if (p.internalNotes !== undefined) row.internal_notes = nul(p.internalNotes)
+  return row
+}

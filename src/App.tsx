@@ -1,5 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { DataProvider } from './data/store'
+import type { ReactNode } from 'react'
+import { DemoDataProvider } from './data/DemoDataProvider'
+import { CloudApp } from './CloudApp'
+import { supabase } from './lib/supabase'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
 import { ClientsPage } from './pages/ClientsPage'
@@ -14,9 +17,15 @@ import { NewRepairPage } from './pages/NewRepairPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { EmptyState, PageHeader } from './components/ui'
 
+// Con credenciales de Supabase → datos reales con inicio de sesión.
+// Sin credenciales → modo demo con datos de prueba.
+function DataRoot({ children }: { children: ReactNode }) {
+  return supabase ? <CloudApp db={supabase}>{children}</CloudApp> : <DemoDataProvider>{children}</DemoDataProvider>
+}
+
 export default function App() {
   return (
-    <DataProvider>
+    <DataRoot>
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
@@ -43,6 +52,6 @@ export default function App() {
           </Route>
         </Routes>
       </BrowserRouter>
-    </DataProvider>
+    </DataRoot>
   )
 }

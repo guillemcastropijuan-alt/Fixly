@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import type { Appliance, Client, CompanySettings, Repair, RepairStatus } from '../types'
+import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewRepair, type RepairPatch } from './api'
+import { fromAppliance, fromClient, fromCompany, fromRepairPatch, toAppliance, toClient, toCompany, toRepair } from './mappers'
+import { OnboardingPage } from '../pages/OnboardingPage'
+import { FullScreenMessage } from '../components/FullScreenMessage'
+import { Toast } from '../components/Toast'
+
+// Datos reales en Supabase. Todas las consultas pasan por las políticas RLS:
+// aunque el código pidiera datos de otra empresa, la base de datos no los devolvería.
+
+interface Loaded {
+  companyId: string
+  company: CompanySettings
+  clients: Client[]
+  appliances: Appliance[]
+  repairs: Repair[]
+}
+
+type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
+
+async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
+  const { data: members, error: mErr } = await db
+    .from('company_members')
+    .select('company_id')
+    .eq('user_id', userId)
+    .order('created_at')
+    .limit(1)
+  if (mErr) throw mErr
+  if (!members?.length) return { kind: 'no-company' }
+  const companyId = members[0].company_id as string
+
+  const [company, clients, appliances, repairs] = await Promise.all([
+    db.from('companies').select('*').eq('id', companyId).single(),
+    db.from('clients').select('*').eq('company_id', companyId).order('name'),
+    db.from('appliances').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
+    db.from('repairs').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
+  ])
+  for (const r of [company, clients, appliances, repairs]) if (r.error) throw r.error
+
+  return {
+    kind: 'ready',
+    data: {
+      companyId,
+      company: toCompany(company.data!),
+      clients: clients.data!.map(toClient),
+      appliances: appliances.data!.map(toAppliance),
+      repairs: repairs.data!.map(toRepair),
+    },
+  }
+}
+
+function errorText(e: unknown) {
+  const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : ''
+  if (/fetch|network/i.test(msg)) return 'Sin conexión. Revisa internet e inténtalo de nuevo.'
+  return msg ? `No se ha podido guardar: ${msg}` : 'No se ha podido guardar.'
+}
+
+export function SupabaseDataProvider({ db, session, children }: { db: SupabaseClient; session: Session; children: ReactNode }) {
+  const userId = session.user.id
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [toast, setToast] = useState<string | null>(null)
+
+  const fetchAll = useCallback(
+    () =>
+      loadAll(db, userId)
+        .then(setPhase)
+        .catch((e) => setPhase({ kind: 'error', message: errorText(e).replace('No se ha podido guardar', 'No se han podido cargar los datos') })),
+    [db, userId],
+  )
+  const reload = useCallback(() => {
+    setPhase({ kind: 'loading' })
+    fetchAll()
+  }, [fetchAll])
+
+  useEffect(() => {
+    fetchAll()
+  }, [fetchAll])
+
+  const data = phase.kind === 'ready' ? phase.data : null
+  const companyId = data?.companyId ?? ''
+
+  const patchData = useCallback((fn: (d: Loaded) => Loaded) => {
+    setPhase((p) => (p.kind === 'ready' ? { kind: 'ready', data: fn(p.data) } : p))
+  }, [])
+
+  const fail = useCallback((e: unknown): never => {
+    setToast(errorText(e))
+    throw e
+  }, [])
+
+  const addClient = useCallback(
+    async (input: NewClient) => {
+      const { data: row, error } = await db.from('clients').insert(fromClient(input, companyId)).select().single()
+      if (error) return fail(error)
+      const client = toClient(row)
+      patchData((d) => ({ ...d, clients: [client, ...d.clients] }))
+      return client
+    },
+    [db, companyId, patchData, fail],
+  )
+
+  const addAppliance = useCallback(
+    async (input: NewAppliance) => {
+      const { data: row, error } = await db.from('appliances').insert(fromAppliance(input, companyId)).select().single()
+      if (error) return fail(error)
+      const appliance = toAppliance(row)
+      patchData((d) => ({ ...d, appliances: [appliance, ...d.appliances] }))
+      return appliance
+    },
+    [db, companyId, patchData, fail],
+  )
+
+  const addRepair = useCallback(
+    async (input: NewRepair) => {
+      // El número de referencia (R-AAAA-0001) lo asigna la base de datos.
+      const { data: row, error } = await db
+        .from('repairs')
+        .insert({
+          company_id: companyId,
+          client_id: input.clientId,
+          appliance_id: input.applianceId,
+          problem: input.problem,
+          internal_notes: input.internalNotes ?? null,
+        })
+        .select()
+        .single()
+      if (error) return fail(error)
+      const repair = toRepair(row)
+      patchData((d) => ({ ...d, repairs: [repair, ...d.repairs] }))
+      return repair
+    },
+    [db, companyId, patchData, fail],
+  )
+
+  const updateRepair = useCallback(
+    async (id: string, patch: RepairPatch) => {
+      // Actualización optimista: se ve al instante y se deshace si falla.
+      let previous: Repair | undefined
+      patchData((d) => ({
+        ...d,
+        repairs: d.repairs.map((r) => {
+          if (r.id !== id) return r
+          previous = r
+          return { ...r, ...patch }
+        }),
+      }))
+      const { error } = await db.from('repairs').update(fromRepairPatch(patch)).eq('id', id)
+      if (error) {
+        if (previous) patchData((d) => ({ ...d, repairs: d.repairs.map((r) => (r.id === id ? previous! : r)) }))
+        fail(error)
+      }
+    },
+    [db, patchData, fail],
+  )
+
+  const setRepairStatus = useCallback((id: string, status: RepairStatus) => updateRepair(id, { status }), [updateRepair])
+
+  const updateCompany = useCallback(
+    async (patch: Partial<CompanySettings>) => {
+      const { error } = await db.from('companies').update(fromCompany(patch)).eq('id', companyId)
+      if (error) return fail(error)
+      patchData((d) => ({ ...d, company: { ...d.company, ...patch } }))
+    },
+    [db, companyId, patchData, fail],
+  )
+
+  const signOut = useCallback(async () => {
+    await db.auth.signOut()
+  }, [db])
+
+  const api = useMemo<DataApi | null>(
+    () =>
+      data && {
+        mode: 'cloud',
+        company: data.company,
+        clients: data.clients,
+        appliances: data.appliances,
+        repairs: data.repairs,
+        addClient,
+        addAppliance,
+        addRepair,
+        updateRepair,
+        setRepairStatus,
+        updateCompany,
+        userEmail: session.user.email,
+        signOut,
+      },
+    [data, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, session.user.email, signOut],
+  )
+
+  if (phase.kind === 'loading') return <FullScreenMessage loading title="Cargando…" />
+  if (phase.kind === 'error')
+    return <FullScreenMessage title="Algo ha fallado" text={phase.message} action={{ label: 'Reintentar', onClick: reload }} secondary={{ label: 'Cerrar sesión', onClick: signOut }} />
+  if (phase.kind === 'no-company') return <OnboardingPage db={db} email={session.user.email} onCreated={reload} onSignOut={signOut} />
+
+  return (
+    <DataContext.Provider value={api}>
+      {children}
+      <Toast message={toast} onClose={() => setToast(null)} />
+    </DataContext.Provider>
+  )
+}

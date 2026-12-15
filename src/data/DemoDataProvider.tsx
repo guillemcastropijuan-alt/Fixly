@@ -1,32 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Appliance, Client, CompanySettings, Repair, RepairStatus } from '../types'
 import { uid } from '../lib/format'
 import { mockAppliances, mockClients, mockCompany, mockRepairs } from './mock'
+import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewRepair, type RepairPatch } from './api'
 
-// Almacén de datos de la app.
-// Fase 1: datos de prueba guardados en el navegador (modo demo).
-// Fase 2: este mismo contrato (DataApi) se implementará contra Supabase,
-// así las pantallas no tendrán que cambiar.
+// Modo demo: datos de prueba guardados en el navegador (sin Supabase).
 
 interface State {
   company: CompanySettings
   clients: Client[]
   appliances: Appliance[]
   repairs: Repair[]
-}
-
-export type NewClient = Omit<Client, 'id' | 'createdAt'>
-export type NewAppliance = Omit<Appliance, 'id' | 'createdAt'>
-export type NewRepair = Pick<Repair, 'clientId' | 'applianceId' | 'problem'> & Partial<Pick<Repair, 'internalNotes'>>
-
-export interface DataApi extends State {
-  addClient(data: NewClient): Client
-  addAppliance(data: NewAppliance): Appliance
-  addRepair(data: NewRepair): Repair
-  updateRepair(id: string, patch: Partial<Omit<Repair, 'id' | 'reference'>>): void
-  setRepairStatus(id: string, status: RepairStatus): void
-  updateCompany(patch: Partial<CompanySettings>): void
-  resetDemo(): void
 }
 
 const STORAGE_KEY = 'fixly-demo-v1'
@@ -57,9 +41,7 @@ function nextReference(repairs: Repair[]) {
   return `${prefix}${String(max + 1).padStart(4, '0')}`
 }
 
-const DataContext = createContext<DataApi | null>(null)
-
-export function DataProvider({ children }: { children: ReactNode }) {
+export function DemoDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(load)
 
   useEffect(() => {
@@ -70,20 +52,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [state])
 
-  const addClient = useCallback((data: NewClient) => {
+  const addClient = useCallback(async (data: NewClient) => {
     const client: Client = { ...data, id: uid(), createdAt: new Date().toISOString() }
     setState((s) => ({ ...s, clients: [client, ...s.clients] }))
     return client
   }, [])
 
-  const addAppliance = useCallback((data: NewAppliance) => {
+  const addAppliance = useCallback(async (data: NewAppliance) => {
     const appliance: Appliance = { ...data, id: uid(), createdAt: new Date().toISOString() }
     setState((s) => ({ ...s, appliances: [appliance, ...s.appliances] }))
     return appliance
   }, [])
 
   const addRepair = useCallback(
-    (data: NewRepair) => {
+    async (data: NewRepair) => {
       const repair: Repair = {
         ...data,
         id: uid(),
@@ -99,50 +81,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [state.repairs],
   )
 
-  const updateRepair = useCallback((id: string, patch: Partial<Omit<Repair, 'id' | 'reference'>>) => {
+  const updateRepair = useCallback(async (id: string, patch: RepairPatch) => {
     setState((s) => ({ ...s, repairs: s.repairs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
   }, [])
 
-  const setRepairStatus = useCallback(
-    (id: string, status: RepairStatus) => updateRepair(id, { status }),
-    [updateRepair],
-  )
+  const setRepairStatus = useCallback((id: string, status: RepairStatus) => updateRepair(id, { status }), [updateRepair])
 
-  const updateCompany = useCallback((patch: Partial<CompanySettings>) => {
+  const updateCompany = useCallback(async (patch: Partial<CompanySettings>) => {
     setState((s) => ({ ...s, company: { ...s.company, ...patch } }))
   }, [])
 
   const resetDemo = useCallback(() => setState(initialState()), [])
 
   const api = useMemo<DataApi>(
-    () => ({ ...state, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, resetDemo }),
+    () => ({ mode: 'demo', ...state, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, resetDemo }),
     [state, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, resetDemo],
   )
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>
-}
-
-// oxlint-disable-next-line react/only-export-components -- hook junto a su provider
-export function useData() {
-  const ctx = useContext(DataContext)
-  if (!ctx) throw new Error('useData debe usarse dentro de <DataProvider>')
-  return ctx
-}
-
-/** Helpers de consulta reutilizables. */
-// oxlint-disable-next-line react/only-export-components
-export function useLookup() {
-  const { clients, appliances } = useData()
-  return useMemo(() => {
-    const clientById = new Map(clients.map((c) => [c.id, c]))
-    const applianceById = new Map(appliances.map((a) => [a.id, a]))
-    return {
-      client: (id: string) => clientById.get(id),
-      appliance: (id: string) => applianceById.get(id),
-      applianceLabel: (id: string) => {
-        const a = applianceById.get(id)
-        return a ? `${a.type} ${a.brand}` : 'Electrodoméstico'
-      },
-    }
-  }, [clients, appliances])
 }
