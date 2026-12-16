@@ -47,7 +47,7 @@ export function LoginPage({ db }: { db: SupabaseClient }) {
       <div className="mx-auto w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <img src="/icons/icon.svg" alt="" className="mb-3 size-16 rounded-2xl shadow-sm" />
-          <h1 className="text-2xl font-bold tracking-tight">Fixly</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Bolty</h1>
           <p className="text-slate-500">Tus reparaciones, en el bolsillo</p>
         </div>
 

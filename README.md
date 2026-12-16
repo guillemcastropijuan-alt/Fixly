@@ -1,4 +1,4 @@
-# Fixly
+# Bolty
 
 App web (PWA) para técnicos de reparación de electrodomésticos: clientes, electrodomésticos y reparaciones desde el móvil, en pocos toques.
 
@@ -56,7 +56,7 @@ npm run lint
 
    Están en **Project Settings → API Keys**.
 4. En **Authentication → URL Configuration**:
-   - **Site URL:** la dirección donde está publicada la app (por ejemplo `https://fixly.pages.dev`).
+   - **Site URL:** la dirección donde está publicada la app (por ejemplo `https://fixly.guillemcastropijuan.workers.dev`).
    - **Redirect URLs:** añade esa misma dirección y `http://localhost:5173` para desarrollo.
 
    Así los enlaces de confirmación de cuenta y de recuperar contraseña llevan de vuelta a la app.

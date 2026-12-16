@@ -85,7 +85,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Fixly · versión 0.2</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.2</p>
       </div>
     </>
   )

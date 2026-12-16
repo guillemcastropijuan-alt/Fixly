@@ -23,7 +23,7 @@ export function OnboardingPage({ db, email, onCreated, onSignOut }: { db: Supaba
     <div className="flex min-h-dvh flex-col justify-center px-5 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <form onSubmit={submit} className="mx-auto w-full max-w-sm">
         <img src="/icons/icon.svg" alt="" className="mb-4 size-14 rounded-2xl" />
-        <h1 className="text-2xl font-bold tracking-tight">¡Bienvenido a Fixly!</h1>
+        <h1 className="text-2xl font-bold tracking-tight">¡Bienvenido a Bolty!</h1>
         <p className="mt-1 text-slate-600">¿Cómo se llama tu negocio? Saldrá en los presupuestos y partes de trabajo. Lo puedes cambiar luego en Ajustes.</p>
 
         <div className="mt-6">

@@ -13,7 +13,7 @@ interface State {
   repairs: Repair[]
 }
 
-const STORAGE_KEY = 'fixly-demo-v1'
+const STORAGE_KEY = 'bolty-demo-v1'
 
 const initialState = (): State => ({
   company: mockCompany,

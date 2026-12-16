@@ -1,5 +1,5 @@
 -- =============================================================================
--- Fixly · Esquema inicial multiempresa
+-- Bolty · Esquema inicial multiempresa
 -- -----------------------------------------------------------------------------
 -- Cada empresa (company) tiene sus propios clientes, electrodomésticos,
 -- reparaciones y presupuestos. Los usuarios pertenecen a una empresa a través

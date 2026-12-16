@@ -19,7 +19,7 @@ export function Layout() {
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white px-3 py-6 md:flex">
         <div className="mb-6 flex items-center gap-2.5 px-3">
           <img src="/icons/icon.svg" alt="" className="size-9 rounded-xl" />
-          <span className="text-lg font-bold tracking-tight">Fixly</span>
+          <span className="text-lg font-bold tracking-tight">Bolty</span>
         </div>
         <nav className="flex flex-col gap-1">
           {NAV.map((item) => (
