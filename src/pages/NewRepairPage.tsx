@@ -138,7 +138,7 @@ export function NewRepairPage() {
         {/* 3. Problema */}
         {clientReady && applianceReady && (
           <Step n={3} title="¿Qué le pasa?" done={problem.trim().length > 0}>
-            <TextArea autoFocus rows={4} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="Ej.: no centrifuga y hace ruido al girar" />
+            <TextArea rows={4} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="Ej.: no centrifuga y hace ruido al girar" />
           </Step>
         )}
       </div>
