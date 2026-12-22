@@ -1,10 +1,8 @@
 // Configuración de Cloudflare Workers (sitio estático).
-// El Worker se sigue llamando "fixly" (nombre provisional anterior) para no romper el despliegue;
-// se renombrará junto con el dominio definitivo antes del lanzamiento.
 // Publica la carpeta dist/ y sirve index.html en cualquier ruta (app de una sola página).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "fixly",
+  "name": "bolty",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "assets": {

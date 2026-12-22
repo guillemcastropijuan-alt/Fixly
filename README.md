@@ -56,7 +56,7 @@ npm run lint
 
    Están en **Project Settings → API Keys**.
 4. En **Authentication → URL Configuration**:
-   - **Site URL:** la dirección donde está publicada la app (por ejemplo `https://fixly.guillemcastropijuan.workers.dev`).
+   - **Site URL:** la dirección donde está publicada la app (por ejemplo `https://bolty.guillemcastropijuan.workers.dev`).
    - **Redirect URLs:** añade esa misma dirección y `http://localhost:5173` para desarrollo.
 
    Así los enlaces de confirmación de cuenta y de recuperar contraseña llevan de vuelta a la app.
