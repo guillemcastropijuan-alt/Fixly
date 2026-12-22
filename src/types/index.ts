@@ -46,6 +46,10 @@ export interface Repair {
   partsCost: number
   status: RepairStatus
   internalNotes?: string
+  /** Día y hora de la visita (ISO). Vacío = sin cita. */
+  visitAt?: string
+  /** Cuándo se entregó (ISO); cuenta para la garantía. */
+  deliveredAt?: string
 }
 
 export interface CompanySettings {

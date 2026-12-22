@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { useOnline } from '../hooks/useOnline'
 import { Icon, type IconName } from './Icon'
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -16,6 +17,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
  */
 export function Layout() {
   // Cada pantalla nueva se abre por arriba; al volver atrás se respeta donde estabas
+  const online = useOnline()
   const { pathname } = useLocation()
   const navigation = useNavigationType()
   useLayoutEffect(() => {
@@ -47,6 +49,7 @@ export function Layout() {
       </aside>
 
       <main className="mx-auto w-full max-w-3xl pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+        {!online && <p role="status" className="bg-amber-100 px-4 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-sm font-medium text-amber-900">Sin conexión. Puedes consultar lo que ya está cargado.</p>}
         <Outlet />
       </main>
 

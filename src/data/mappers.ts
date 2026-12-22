@@ -98,6 +98,8 @@ export const toRepair = (r: Row): Repair => ({
   partsCost: Number(r.parts_cost ?? 0),
   status: r.status as RepairStatus,
   internalNotes: opt(r.internal_notes),
+  visitAt: opt(r.visit_at),
+  deliveredAt: opt(r.delivered_at),
 })
 
 export const fromRepairPatch = (p: RepairPatch): Row => {
@@ -112,6 +114,7 @@ export const fromRepairPatch = (p: RepairPatch): Row => {
   if (p.partsCost !== undefined) row.parts_cost = Math.max(0, Number(p.partsCost) || 0)
   if (p.status !== undefined) row.status = p.status
   if (p.internalNotes !== undefined) row.internal_notes = nul(p.internalNotes)
+  if (p.visitAt !== undefined) row.visit_at = nul(p.visitAt)
   return row
 }
 

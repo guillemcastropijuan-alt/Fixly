@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { useData } from '../data/api'
+import { useData, useLookup } from '../data/api'
+import { dayKey, todayKey, formatTime, formatVisit, openVisits } from '../lib/visits'
 import { IN_PROGRESS } from '../lib/status'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
@@ -13,7 +14,12 @@ function greeting() {
 }
 
 export function HomePage() {
-  const { repairs, company, quotes } = useData()
+  const { repairs, company, quotes, hasAgenda } = useData()
+  const { client } = useLookup()
+  const today = todayKey()
+  const visits = openVisits(repairs)
+  const todayVisits = visits.filter((r) => dayKey(new Date(r.visitAt!)) === today)
+  const nextVisit = visits.find((r) => new Date(r.visitAt!) >= new Date())
   const awaiting = quotes.filter((q) => q.status === 'enviado').length
   const drafts = quotes.filter((q) => q.status === 'borrador').length
 
@@ -48,6 +54,21 @@ export function HomePage() {
         <LinkButton to="/reparaciones/nueva" icon="plus" className="mt-4 h-14 w-full text-lg">
           Nueva reparación
         </LinkButton>
+
+        {hasAgenda && (
+          <Link to="/agenda" className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200/80 active:bg-slate-50">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">
+              <Icon name="calendar" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{todayVisits.length ? `Hoy: ${todayVisits.length} ${todayVisits.length === 1 ? 'visita' : 'visitas'}` : 'Agenda'}</span>
+              <span className="block truncate text-sm text-slate-500">
+                {nextVisit ? `Siguiente: ${dayKey(new Date(nextVisit.visitAt!)) === today ? formatTime(nextVisit.visitAt!) : formatVisit(nextVisit.visitAt!)} · ${client(nextVisit.clientId)?.name ?? ''}` : 'Sin visitas próximas'}
+              </span>
+            </span>
+            <Icon name="chevronRight" className="size-5 text-slate-300" />
+          </Link>
+        )}
 
         <Link to="/presupuestos" className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200/80 active:bg-slate-50">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">

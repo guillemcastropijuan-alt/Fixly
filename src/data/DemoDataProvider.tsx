@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { uid } from '../lib/format'
+import { deliveredAfter } from '../lib/warranty'
 import type { ImportBatch } from '../lib/transfer/buildImport'
 import { mockAppliances, mockClients, mockCompany, mockQuotes, mockRepairs } from './mock'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
@@ -126,7 +127,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
   )
 
   const updateRepair = useCallback(async (id: string, patch: RepairPatch) => {
-    setState((s) => ({ ...s, repairs: s.repairs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
+    setState((s) => ({ ...s, repairs: s.repairs.map((r) => (r.id === id ? { ...r, ...patch, ...(patch.status && patch.status !== r.status ? { deliveredAt: deliveredAfter(patch.status) } : {}) } : r)) }))
   }, [])
 
   const setRepairStatus = useCallback((id: string, status: RepairStatus) => updateRepair(id, { status }), [updateRepair])
@@ -202,7 +203,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => setState(initialState()), [])
 
   const api = useMemo<DataApi>(
-    () => ({ mode: 'demo', ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo }),
+    () => ({ mode: 'demo', hasAgenda: true, ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo }),
     [state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo],
   )
 

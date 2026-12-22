@@ -1,9 +1,12 @@
-import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Repair } from '../types'
-import { useData, useLookup, type RepairPatch } from '../data/api'
+import { useData, useLookup } from '../data/api'
+import { useRepairDraft } from '../hooks/useRepairDraft'
+import { activeWarranty, warrantyEnd } from '../lib/warranty'
+import { buildReceiptPdf, receiptFileName } from '../lib/pdf/receipt'
+import { VisitField } from '../components/VisitField'
+import { WhatsAppButton } from '../components/WhatsAppButton'
 
-const EDITABLE = ['problem', 'diagnosis', 'workDone', 'parts', 'laborCost', 'partsCost', 'internalNotes'] as const
 import { formatDate, formatMoney } from '../lib/format'
 import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
@@ -33,7 +36,7 @@ export function RepairDetailPage() {
 }
 
 function RepairDetail({ repair }: { repair: Repair }) {
-  const { updateRepair, setRepairStatus, deleteRepair, company, quotes } = useData()
+  const { updateRepair, setRepairStatus, deleteRepair, company, quotes, repairs, hasAgenda } = useData()
   const navigate = useNavigate()
   const attachments = useAttachments(repair.id)
   const signature = attachments.items?.find((x) => x.fileName === SIGNATURE_FILE)
@@ -42,14 +45,9 @@ function RepairDetail({ repair }: { repair: Repair }) {
   const c = client(repair.clientId)
   const a = appliance(repair.applianceId)
 
-  // Borrador local; se guarda al salir de cada campo (sin botón "Guardar").
-  const [draft, setDraft] = useState(repair)
-  const set = <K extends keyof Repair>(key: K, value: Repair[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  const save = () => {
-    const patch: RepairPatch = {}
-    for (const k of EDITABLE) if (draft[k] !== repair[k]) Object.assign(patch, { [k]: draft[k] })
-    if (Object.keys(patch).length) updateRepair(repair.id, patch).catch(() => {})
-  }
+  // Guardado automático, con copia en el móvil si no hay cobertura
+  const { draft, set, save, state } = useRepairDraft(repair)
+  const warranty = repair.status === 'entregada' || !a ? undefined : activeWarranty(repairs, a.id, repair.id)
   const total = (Number(draft.laborCost) || 0) + (Number(draft.partsCost) || 0)
   const vatRate = company.defaultVat ?? 21
   const totalWithVat = Math.round(total * (1 + vatRate / 100) * 100) / 100
@@ -71,8 +69,10 @@ function RepairDetail({ repair }: { repair: Repair }) {
               <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 active:bg-emerald-100" aria-label={`Llamar a ${c.name}`}>
                 <Icon name="phone" />
               </a>
+              <WhatsAppButton client={c} appliance={a} repair={repair} />
             </div>
           )}
+          {hasAgenda && <VisitField repair={repair} onChange={(visitAt) => updateRepair(repair.id, { visitAt }).catch(() => {})} />}
           {a && (
             <Link to={`/electrodomesticos/${a.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
               <div className="min-w-0 flex-1">
@@ -84,6 +84,25 @@ function RepairDetail({ repair }: { repair: Repair }) {
             </Link>
           )}
         </Card>
+
+        {warranty && (
+          <Link to={`/reparaciones/${warranty.id}`} className="mt-3 flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900 ring-1 ring-emerald-200">
+            <Icon name="shield" className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1 text-sm">
+              <b>Este equipo puede estar en garantía.</b> Se entregó con {warranty.reference} y la garantía acaba el {formatDate(warrantyEnd(warranty.deliveredAt!).toISOString())}.
+            </span>
+          </Link>
+        )}
+        {repair.status === 'entregada' && repair.deliveredAt && (
+          <p className="mt-3 flex items-center gap-2 px-1 text-sm text-slate-600">
+            <Icon name="shield" className="size-4 shrink-0" /> Garantía de la reparación hasta el {formatDate(warrantyEnd(repair.deliveredAt).toISOString())}
+          </p>
+        )}
+        {state === 'pending' && (
+          <p role="status" className="sticky top-20 z-10 mt-3 rounded-xl bg-amber-100 px-4 py-3 text-sm font-medium text-amber-900">
+            Sin guardar todavía: lo escrito está a salvo en este móvil y se guardará al recuperar la conexión.
+          </p>
+        )}
 
         <Section title="Trabajo">
           <Card className="space-y-4 p-4">
@@ -140,6 +159,22 @@ function RepairDetail({ repair }: { repair: Repair }) {
               }}
               beforeGenerate={save}
             />
+            <div className="mt-2">
+              <PdfButton
+                label="Resguardo de depósito (PDF)"
+                title={`Resguardo ${repair.reference}`}
+                fileName={receiptFileName(repair.reference)}
+                build={() => buildReceiptPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft } })}
+                beforeGenerate={save}
+              />
+            </div>
+            <p className="mt-2 px-1 text-xs text-slate-500">
+              {company.taxId && company.address ? (
+                'El resguardo es para cuando te llevas el aparato.'
+              ) : (
+                <>Faltan tu NIF o tu dirección en los documentos. <Link to="/ajustes" className="font-semibold text-brand">Añadirlos</Link></>
+              )}
+            </p>
           </div>
         )}
 

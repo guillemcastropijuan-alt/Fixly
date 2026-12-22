@@ -1,6 +1,6 @@
 import type { Appliance, Client, CompanySettings, Repair } from '../../types'
 import { STATUS_LABEL } from '../status'
-import { applianceRows, clientRows, euro, footer, header, infoBoxes, newDoc, pct, pdfDate, signatureBoxes, textSection, totalsBlock } from './common'
+import { M, MUTED, ensureSpace, applianceRows, clientRows, euro, footer, header, infoBoxes, newDoc, pct, pdfDate, signatureBoxes, textSection, totalsBlock } from './common'
 
 // Parte de trabajo en PDF (A4).
 
@@ -55,7 +55,10 @@ export async function buildWorkOrderPdf({ company, client, appliance, repair, si
     euro((baseC + vatC) / 100),
     `Estado: ${STATUS_LABEL[repair.status]}`,
   )
-  signatureBoxes(doc, y, ['Firma del técnico', 'Conformidad del cliente'], [undefined, signature])
+  y = ensureSpace(doc, y, 40)
+  doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...MUTED)
+  doc.text('La reparación tiene una garantía de 3 meses desde la entrega del aparato.', M, y)
+  signatureBoxes(doc, y + 6, ['Firma del técnico', 'Conformidad del cliente'], [undefined, signature])
   footer(doc, `${company.name} · Parte ${repair.reference}`)
   return doc.output('blob')
 }

@@ -3,6 +3,8 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
 import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
+import { deliveredAfter } from '../lib/warranty'
+import { clearUnsaved } from '../lib/unsaved'
 import type { ImportBatch } from '../lib/transfer/buildImport'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
@@ -18,6 +20,7 @@ interface Loaded {
   appliances: Appliance[]
   repairs: Repair[]
   quotes: Quote[]
+  hasAgenda: boolean
 }
 
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
@@ -53,12 +56,14 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
   if (!members?.length) return { kind: 'no-company' }
   const companyId = members[0].company_id as string
 
-  const [company, clients, appliances, repairs, quotes] = await Promise.all([
+  const [company, clients, appliances, repairs, quotes, agenda] = await Promise.all([
     db.from('companies').select('*').eq('id', companyId).single(),
     allRows(db, 'clients', companyId, { column: 'name', ascending: true }),
     allRows(db, 'appliances', companyId, { column: 'created_at', ascending: false }),
     allRows(db, 'repairs', companyId, { column: 'created_at', ascending: false }),
     allRows(db, 'quotes', companyId, { column: 'created_at', ascending: false }, '*, quote_items(*)'),
+    // ¿Está aplicada la migración de la agenda? Si no, la app sigue funcionando sin ella.
+    db.from('repairs').select('visit_at').limit(1),
   ])
   if (company.error) throw company.error
 
@@ -71,6 +76,7 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
       appliances: appliances.map(toAppliance),
       repairs: repairs.map(toRepair),
       quotes: quotes.map(toQuote),
+      hasAgenda: !agenda.error,
     },
   }
 }
@@ -233,7 +239,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         repairs: d.repairs.map((r) => {
           if (r.id !== id) return r
           previous = r
-          return { ...r, ...patch }
+          return { ...r, ...patch, ...(patch.status && patch.status !== r.status ? { deliveredAt: deliveredAfter(patch.status) } : {}) }
         }),
       }))
       const { error } = await db.from('repairs').update(fromRepairPatch(patch)).eq('id', id)
@@ -427,6 +433,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   )
 
   const signOut = useCallback(async () => {
+    clearUnsaved()
     await db.auth.signOut()
   }, [db])
 
@@ -434,6 +441,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     () =>
       data && {
         mode: 'cloud',
+        hasAgenda: data.hasAgenda,
         company: data.company,
         clients: data.clients,
         appliances: data.appliances,

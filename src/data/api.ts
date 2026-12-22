@@ -16,6 +16,8 @@ export type QuotePatch = Partial<Omit<Quote, 'id' | 'reference' | 'createdAt' | 
 
 export interface DataApi {
   mode: 'demo' | 'cloud'
+  /** false si a la base de datos aún le falta la migración de la agenda. */
+  hasAgenda: boolean
   company: CompanySettings
   clients: Client[]
   appliances: Appliance[]

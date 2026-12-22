@@ -4,7 +4,7 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 
 **Stack:** React + TypeScript + Vite · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage) · Cloudflare Pages.
 
-## Estado actual (fase 6)
+## Estado actual (fase 7)
 
 - Navegación móvil con barra inferior (y barra lateral en tablet/ordenador).
 - Inicio con resumen (pendientes, en curso, finalizadas), últimas reparaciones y acceso rápido a «Nueva reparación».
@@ -20,6 +20,10 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Firma del cliente con el dedo, que aparece en el parte de trabajo en PDF.
 - Importar clientes, electrodomésticos y reparaciones desde Excel (.xlsx) o CSV: reconoce las columnas, enseña qué se va a añadir, no repite lo que ya existe y se puede deshacer.
 - Exportar todos los datos a Excel o CSV (las fotos y firmas no se incluyen).
+- Agenda de visitas por día, con cómo llegar, y las de hoy en Inicio.
+- WhatsApp con mensajes ya escritos (visita, de camino, pieza, terminada). Los envía el técnico.
+- Resguardo de depósito en PDF y aviso de garantía de 3 meses desde la entrega.
+- Guardado automático mientras se escribe, con copia en el móvil si no hay cobertura.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
@@ -58,6 +62,7 @@ npm run lint
 2. En **SQL Editor**, pega y ejecuta los archivos de `supabase/migrations/` **en orden** (cada uno una vez):
    - `20261216000000_esquema_inicial.sql`
    - `20261222000000_presupuestos.sql`
+   - `20261222200000_agenda_y_garantia.sql`
 3. Copia `.env.example` como `.env.local` y rellena:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)

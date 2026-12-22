@@ -93,7 +93,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.6</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.7</p>
       </div>
     </>
   )

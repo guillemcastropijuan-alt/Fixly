@@ -12,9 +12,15 @@ export function normalize(s: string) {
 }
 
 export function matches(query: string, ...fields: (string | undefined)[]) {
-  const q = normalize(query.trim())
-  if (!q) return true
-  return fields.some((f) => f && normalize(f).includes(q))
+  const words = normalize(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const text = normalize(fields.filter(Boolean).join(' '))
+  // Todas las palabras, en cualquier orden: «puig marta» encuentra a «Marta Puig»
+  if (words.every((w) => text.includes(w))) return true
+  // Teléfonos escritos con o sin espacios, puntos o +34
+  if (!/^[\d\s+().-]+$/.test(query)) return false
+  const digits = query.replace(/\D/g, '').replace(/^(?:00)?34(?=\d{9}$)/, '')
+  return digits.length >= 3 && fields.some((f) => f && f.replace(/\D/g, '').includes(digits))
 }
 
 export function uid() {

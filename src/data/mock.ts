@@ -44,21 +44,24 @@ export const mockAppliances: Appliance[] = [
   { id: 'a11', clientId: 'c3', type: 'Microondas', brand: 'Cecotec', model: 'ProClean 3110', createdAt: daysAgo(8) },
 ]
 
+/** Hoy o en unos días, a una hora concreta. */
+const visit = (d: number, h: number) => daysAgo(-d, h)
+
 const year = new Date().getFullYear()
 const ref = (n: number) => `R-${year}-${String(n).padStart(4, '0')}`
 
 export const mockRepairs: Repair[] = [
   { id: 'r1', reference: ref(1), clientId: 'c1', applianceId: 'a1', createdAt: daysAgo(118), problem: 'No centrifuga y hace ruido al girar.', diagnosis: 'Rodamientos del tambor desgastados.', workDone: 'Cambio de rodamientos y retén.', parts: 'Kit rodamientos 6205 + 6206, retén', laborCost: 90, partsCost: 45, status: 'entregada' },
   { id: 'r2', reference: ref(2), clientId: 'c2', applianceId: 'a3', createdAt: daysAgo(88), problem: 'No enfría la parte de abajo.', diagnosis: 'Sonda NTC del congelador defectuosa.', workDone: 'Sustitución de sonda.', parts: 'Sonda NTC Samsung DA32-00006W', laborCost: 60, partsCost: 22, status: 'entregada' },
-  { id: 'r3', reference: ref(3), clientId: 'c4', applianceId: 'a5', createdAt: daysAgo(55), problem: 'Los vasos salen con marcas blancas.', diagnosis: 'Descalcificador saturado.', workDone: 'Regeneración y cambio de resinas.', parts: 'Resinas 2 kg', laborCost: 75, partsCost: 38, status: 'entregada' },
+  { id: 'r3', reference: ref(3), clientId: 'c4', applianceId: 'a5', createdAt: daysAgo(55), problem: 'Los vasos salen con marcas blancas.', diagnosis: 'Descalcificador saturado.', workDone: 'Regeneración y cambio de resinas.', parts: 'Resinas 2 kg', laborCost: 75, partsCost: 38, status: 'entregada', deliveredAt: daysAgo(50) },
   { id: 'r4', reference: ref(4), clientId: 'c5', applianceId: 'a7', createdAt: daysAgo(20), problem: 'No seca, la ropa sale húmeda.', diagnosis: 'Condensador obstruido y filtro roto.', workDone: 'Limpieza de condensador y cambio de filtro.', parts: 'Filtro de pelusa LG', laborCost: 55, partsCost: 18, status: 'finalizada' },
   { id: 'r5', reference: ref(5), clientId: 'c1', applianceId: 'a2', createdAt: daysAgo(9), problem: 'Error E24: no desagua.', diagnosis: 'Bomba de desagüe bloqueada por un hueso de aceituna.', workDone: 'Limpieza de bomba y prueba.', laborCost: 45, partsCost: 0, status: 'finalizada' },
   { id: 'r6', reference: ref(6), clientId: 'c3', applianceId: 'a4', createdAt: daysAgo(7), problem: 'El horno no calienta por arriba.', diagnosis: 'Resistencia superior cortada.', parts: 'Resistencia grill Teka 2000 W', laborCost: 50, partsCost: 41, status: 'esperando_piezas', internalNotes: 'Pieza pedida al distribuidor el lunes. Llega en 3-4 días.' },
   { id: 'r7', reference: ref(7), clientId: 'c6', applianceId: 'a8', createdAt: daysAgo(5), problem: 'Pierde agua por la puerta durante el lavado.', diagnosis: 'Goma de la puerta rajada.', laborCost: 50, partsCost: 0, status: 'en_reparacion' },
   { id: 'r8', reference: ref(8), clientId: 'c4', applianceId: 'a6', createdAt: daysAgo(4), problem: 'Poca presión en el grupo 2.', laborCost: 0, partsCost: 0, status: 'en_revision' },
-  { id: 'r9', reference: ref(9), clientId: 'c7', applianceId: 'a9', createdAt: daysAgo(2), problem: 'Una zona no enciende y salta el diferencial a veces.', laborCost: 0, partsCost: 0, status: 'pendiente', internalNotes: 'Cliente disponible por la tarde.' },
-  { id: 'r10', reference: ref(10), clientId: 'c3', applianceId: 'a11', createdAt: daysAgo(1), problem: 'Hace chispas al calentar.', laborCost: 0, partsCost: 0, status: 'pendiente' },
-  { id: 'r11', reference: ref(11), clientId: 'c8', applianceId: 'a10', createdAt: daysAgo(0, 9), problem: 'Hace mucho ruido y se forma hielo detrás.', laborCost: 0, partsCost: 0, status: 'pendiente' },
+  { id: 'r9', reference: ref(9), clientId: 'c7', applianceId: 'a9', createdAt: daysAgo(2), problem: 'Una zona no enciende y salta el diferencial a veces.', laborCost: 0, partsCost: 0, status: 'pendiente', visitAt: visit(0, 17), internalNotes: 'Cliente disponible por la tarde.' },
+  { id: 'r10', reference: ref(10), clientId: 'c3', applianceId: 'a11', createdAt: daysAgo(1), problem: 'Hace chispas al calentar.', laborCost: 0, partsCost: 0, status: 'pendiente', visitAt: visit(1, 10) },
+  { id: 'r11', reference: ref(11), clientId: 'c8', applianceId: 'a10', createdAt: daysAgo(0, 9), problem: 'Hace mucho ruido y se forma hielo detrás.', laborCost: 0, partsCost: 0, status: 'pendiente', visitAt: visit(0, 12) },
 ]
 
 const qref = (n: number) => `P-${year}-${String(n).padStart(4, '0')}`
