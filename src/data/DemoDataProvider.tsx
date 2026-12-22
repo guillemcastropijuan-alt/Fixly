@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { uid } from '../lib/format'
+import type { ImportBatch } from '../lib/transfer/buildImport'
 import { mockAppliances, mockClients, mockCompany, mockQuotes, mockRepairs } from './mock'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
 
@@ -178,11 +179,31 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
     files.current.set(att.repairId, (files.current.get(att.repairId) ?? []).filter((a) => a.id !== att.id))
   }, [])
 
+  const importBatch = useCallback(async (batch: ImportBatch, onProgress?: (done: number, total: number) => void) => {
+    setState((s) => {
+      const repairs = [...s.repairs]
+      for (const r of batch.repairs) repairs.unshift({ ...r, reference: nextReference(repairs) })
+      return { ...s, clients: [...batch.clients, ...s.clients], appliances: [...batch.appliances, ...s.appliances], repairs }
+    })
+    const total = batch.clients.length + batch.appliances.length + batch.repairs.length
+    onProgress?.(total, total)
+  }, [])
+
+  const undoImport = useCallback(async (batch: ImportBatch) => {
+    const gone = new Set([...batch.clients, ...batch.appliances, ...batch.repairs].map((x) => x.id))
+    setState((s) => ({
+      ...s,
+      clients: s.clients.filter((c) => !gone.has(c.id)),
+      appliances: s.appliances.filter((a) => !gone.has(a.id)),
+      repairs: s.repairs.filter((r) => !gone.has(r.id)),
+    }))
+  }, [])
+
   const resetDemo = useCallback(() => setState(initialState()), [])
 
   const api = useMemo<DataApi>(
-    () => ({ mode: 'demo', ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, resetDemo }),
-    [state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, resetDemo],
+    () => ({ mode: 'demo', ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo }),
+    [state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo],
   )
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>

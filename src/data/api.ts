@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo } from 'react'
+import type { ImportBatch } from '../lib/transfer/buildImport'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 
 // Contrato común de datos. Lo implementan dos proveedores:
@@ -40,6 +41,10 @@ export interface DataApi {
   listAttachments(repairId: string): Promise<Attachment[]>
   addAttachment(repairId: string, file: Blob, fileName: string): Promise<Attachment>
   deleteAttachment(attachment: Attachment): Promise<void>
+  /** Guarda de golpe lo importado de un archivo. Si algo falla, no deja nada a medias. */
+  importBatch(batch: ImportBatch, onProgress?: (done: number, total: number) => void): Promise<void>
+  /** Quita exactamente lo que creó una importación. */
+  undoImport(batch: ImportBatch): Promise<void>
   /** Solo en modo demo. */
   resetDemo?(): void
   /** Solo en modo nube. */

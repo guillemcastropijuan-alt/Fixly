@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { CompanySettings } from '../types'
 import { useData } from '../data/api'
 import { mockCompany } from '../data/mock'
-import { Button, Card, Field, PageHeader, Section, TextInput } from '../components/ui'
+import { Icon } from '../components/Icon'
+import { Button, Card, Field, List, ListRow, PageHeader, Section, TextInput } from '../components/ui'
 
 export function SettingsPage() {
   const { mode, company, updateCompany, resetDemo, userEmail, signOut } = useData()
@@ -68,6 +69,13 @@ export function SettingsPage() {
           </Card>
         </Section>
 
+        <Section title="Tus datos">
+          <List>
+            <ListRow to="/ajustes/importar" leading={<Icon name="upload" className="size-5 shrink-0 text-brand" />} title="Traer datos de otra app" detail="Desde un archivo Excel o CSV" />
+            <ListRow to="/ajustes/exportar" leading={<Icon name="download" className="size-5 shrink-0 text-brand" />} title="Descargar mis datos" detail="Todo en Excel o CSV" />
+          </List>
+        </Section>
+
         {mode === 'demo' && resetDemo && (
           <Section title="Datos de prueba">
             <Button
@@ -85,7 +93,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.2</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.6</p>
       </div>
     </>
   )

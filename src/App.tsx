@@ -15,6 +15,8 @@ import { RepairsPage } from './pages/RepairsPage'
 import { RepairDetailPage } from './pages/RepairDetailPage'
 import { NewRepairPage } from './pages/NewRepairPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ImportPage } from './pages/ImportPage'
+import { ExportPage } from './pages/ExportPage'
 import { QuotesPage } from './pages/QuotesPage'
 import { EditClientPage } from './pages/EditClientPage'
 import { EditAppliancePage } from './pages/EditAppliancePage'
@@ -50,6 +52,8 @@ export default function App() {
             <Route path="presupuestos/nuevo" element={<NewQuotePage />} />
             <Route path="presupuestos/:id" element={<QuoteDetailPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
+            <Route path="ajustes/importar" element={<ImportPage />} />
+            <Route path="ajustes/exportar" element={<ExportPage />} />
             <Route
               path="*"
               element={

@@ -4,7 +4,7 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 
 **Stack:** React + TypeScript + Vite · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage) · Cloudflare Pages.
 
-## Estado actual (fase 5)
+## Estado actual (fase 6)
 
 - Navegación móvil con barra inferior (y barra lateral en tablet/ordenador).
 - Inicio con resumen (pendientes, en curso, finalizadas), últimas reparaciones y acceso rápido a «Nueva reparación».
@@ -18,6 +18,8 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Editar y borrar clientes, electrodomésticos y reparaciones (con confirmación; al borrar un cliente se borran sus equipos, reparaciones y presupuestos).
 - Fotos en las reparaciones (cámara o galería), reducidas antes de subir y guardadas en el almacenamiento privado de Supabase.
 - Firma del cliente con el dedo, que aparece en el parte de trabajo en PDF.
+- Importar clientes, electrodomésticos y reparaciones desde Excel (.xlsx) o CSV: reconoce las columnas, enseña qué se va a añadir, no repite lo que ya existe y se puede deshacer.
+- Exportar todos los datos a Excel o CSV (las fotos y firmas no se incluyen).
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.

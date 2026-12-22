@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
 import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
+import type { ImportBatch } from '../lib/transfer/buildImport'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
 import { Toast } from '../components/Toast'
@@ -21,6 +22,26 @@ interface Loaded {
 
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
 
+const PAGE = 1000
+
+/** Supabase devuelve como mucho 1000 filas por consulta: se piden por páginas hasta tenerlas todas. */
+async function allRows(db: SupabaseClient, table: string, companyId: string, order: { column: string; ascending: boolean }, select = '*') {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from(table)
+      .select(select)
+      .eq('company_id', companyId)
+      .order(order.column, { ascending: order.ascending })
+      .order('id') // desempate fijo para no repetir ni saltar filas entre páginas
+      .range(from, from + PAGE - 1)
+    if (error) throw error
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
 async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
   const { data: members, error: mErr } = await db
     .from('company_members')
@@ -34,22 +55,22 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
 
   const [company, clients, appliances, repairs, quotes] = await Promise.all([
     db.from('companies').select('*').eq('id', companyId).single(),
-    db.from('clients').select('*').eq('company_id', companyId).order('name'),
-    db.from('appliances').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
-    db.from('repairs').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
-    db.from('quotes').select('*, quote_items(*)').eq('company_id', companyId).order('created_at', { ascending: false }),
+    allRows(db, 'clients', companyId, { column: 'name', ascending: true }),
+    allRows(db, 'appliances', companyId, { column: 'created_at', ascending: false }),
+    allRows(db, 'repairs', companyId, { column: 'created_at', ascending: false }),
+    allRows(db, 'quotes', companyId, { column: 'created_at', ascending: false }, '*, quote_items(*)'),
   ])
-  for (const r of [company, clients, appliances, repairs, quotes]) if (r.error) throw r.error
+  if (company.error) throw company.error
 
   return {
     kind: 'ready',
     data: {
       companyId,
       company: toCompany(company.data!),
-      clients: clients.data!.map(toClient),
-      appliances: appliances.data!.map(toAppliance),
-      repairs: repairs.data!.map(toRepair),
-      quotes: quotes.data!.map(toQuote),
+      clients: clients.map(toClient),
+      appliances: appliances.map(toAppliance),
+      repairs: repairs.map(toRepair),
+      quotes: quotes.map(toQuote),
     },
   }
 }
@@ -350,6 +371,61 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     [db, fail],
   )
 
+  // ---------- Importación ----------
+  const removeBatch = useCallback(
+    async (batch: ImportBatch) => {
+      for (const [table, list] of [['repairs', batch.repairs], ['appliances', batch.appliances], ['clients', batch.clients]] as const) {
+        for (let i = 0; i < list.length; i += 100) {
+          const { error } = await db.from(table).delete().in('id', list.slice(i, i + 100).map((x) => x.id))
+          if (error) throw error
+        }
+      }
+    },
+    [db],
+  )
+
+  const importBatch = useCallback(
+    async (batch: ImportBatch, onProgress?: (done: number, total: number) => void) => {
+      const total = batch.clients.length + batch.appliances.length + batch.repairs.length
+      const steps = [
+        ['clients', batch.clients.map((c) => ({ id: c.id, ...fromClient(c, companyId) }))],
+        ['appliances', batch.appliances.map((a) => ({ id: a.id, ...fromAppliance(a, companyId) }))],
+        ['repairs', batch.repairs.map((r) => ({ id: r.id, company_id: companyId, created_at: r.createdAt, ...fromRepairPatch(r), diagnosis: r.diagnosis ?? null, work_done: r.workDone ?? null, parts: r.parts ?? null, internal_notes: r.internalNotes ?? null }))],
+      ] as const
+      let done = 0
+      try {
+        for (const [table, rows] of steps) {
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500)
+            const { error } = await db.from(table).insert(chunk)
+            if (error) throw error
+            done += chunk.length
+            onProgress?.(done, total)
+          }
+        }
+      } catch (e) {
+        await removeBatch(batch).catch(() => {})
+        return fail(e)
+      }
+      // Se recarga para traer los números de reparación que asigna la base de datos
+      await fetchAll()
+    },
+    [db, companyId, removeBatch, fetchAll, fail],
+  )
+
+  const undoImport = useCallback(
+    async (batch: ImportBatch) => {
+      try {
+        await removeBatch(batch)
+      } catch (e) {
+        await fetchAll()
+        return fail(e)
+      }
+      await fetchAll()
+    },
+    [removeBatch, fetchAll, fail],
+  )
+
   const signOut = useCallback(async () => {
     await db.auth.signOut()
   }, [db])
@@ -380,10 +456,12 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         listAttachments,
         addAttachment,
         deleteAttachment,
+        importBatch,
+        undoImport,
         userEmail: session.user.email,
         signOut,
       },
-    [data, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, session.user.email, signOut],
+    [data, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, session.user.email, signOut],
   )
 
   if (phase.kind === 'loading') return <FullScreenMessage loading title="Cargando…" />

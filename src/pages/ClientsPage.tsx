@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData } from '../data/api'
 import { matches } from '../lib/format'
 import { OPEN } from '../lib/status'
-import { EmptyState, Fab, List, ListRow, PageHeader, SearchInput } from '../components/ui'
+import { EmptyState, Fab, LinkButton, List, ListRow, PageHeader, SearchInput } from '../components/ui'
 
 function initials(name: string) {
   return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
@@ -48,7 +48,16 @@ export function ClientsPage() {
               })}
             </List>
           ) : (
-            <EmptyState icon="users" title="Sin resultados" text="Prueba con otro nombre o teléfono." />
+            clients.length ? (
+              <EmptyState icon="users" title="Sin resultados" text="Prueba con otro nombre o teléfono." />
+            ) : (
+              <>
+                <EmptyState icon="users" title="Todavía no hay clientes" text="Crea el primero o tráelos de la app que usabas antes." />
+                <LinkButton to="/ajustes/importar" icon="upload" variant="secondary" className="w-full">
+                  Traer clientes de otra app
+                </LinkButton>
+              </>
+            )
           )}
         </div>
       </div>
