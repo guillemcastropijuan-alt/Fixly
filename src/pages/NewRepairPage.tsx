@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../data/api'
 import { emptyClient, emptyAppliance } from '../lib/defaults'
@@ -22,6 +22,17 @@ export function NewRepairPage() {
   const [query, setQuery] = useState('')
   const [newClient, setNewClient] = useState<typeof emptyClient | null>(null)
   const [newAppliance, setNewAppliance] = useState<typeof emptyAppliance | null>(null)
+  // Lo escrito en "nuevo" se guarda aunque se cambie a "elegir existente", para no perderlo
+  const clientDraft = useRef<typeof emptyClient | null>(null)
+  const applianceDraft = useRef<typeof emptyAppliance | null>(null)
+  const closeNewClient = () => {
+    clientDraft.current = newClient
+    setNewClient(null)
+  }
+  const closeNewAppliance = () => {
+    applianceDraft.current = newAppliance
+    setNewAppliance(null)
+  }
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -72,9 +83,11 @@ export function NewRepairPage() {
           ) : newClient ? (
             <>
               <ClientForm value={newClient} onChange={setNewClient} compact />
-              <Button variant="ghost" className="mt-2 w-full" onClick={() => setNewClient(null)}>
-                Buscar un cliente existente
-              </Button>
+              <div className="mt-2 text-center">
+                <button type="button" onClick={closeNewClient} className="h-10 rounded-lg px-3 text-sm font-semibold text-brand active:bg-blue-50">
+                  Buscar un cliente existente
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -91,7 +104,7 @@ export function NewRepairPage() {
                   ))}
                 </ul>
               )}
-              <Button variant="secondary" icon="plus" className="mt-3 w-full" onClick={() => setNewClient({ ...emptyClient, name: query })}>
+              <Button variant="secondary" icon="plus" className="mt-3 w-full" onClick={() => setNewClient(clientDraft.current && !query.trim() ? clientDraft.current : { ...(clientDraft.current ?? emptyClient), name: query || clientDraft.current?.name || '' })}>
                 Cliente nuevo
               </Button>
             </>
@@ -107,9 +120,11 @@ export function NewRepairPage() {
               <>
                 <ApplianceForm value={newAppliance} onChange={setNewAppliance} compact />
                 {clientAppliances.length > 0 && (
-                  <Button variant="ghost" className="mt-2 w-full" onClick={() => setNewAppliance(null)}>
-                    Elegir uno de sus equipos
-                  </Button>
+                  <div className="mt-2 text-center">
+                    <button type="button" onClick={closeNewAppliance} className="h-10 rounded-lg px-3 text-sm font-semibold text-brand active:bg-blue-50">
+                      Elegir uno de sus equipos
+                    </button>
+                  </div>
                 )}
               </>
             ) : (
@@ -127,7 +142,7 @@ export function NewRepairPage() {
                     ))}
                   </div>
                 )}
-                <Button variant="secondary" icon="plus" className="mt-3 w-full" onClick={() => setNewAppliance({ ...emptyAppliance })}>
+                <Button variant="secondary" icon="plus" className="mt-3 w-full" onClick={() => setNewAppliance(applianceDraft.current ?? { ...emptyAppliance })}>
                   Electrodoméstico nuevo
                 </Button>
               </>
