@@ -64,6 +64,15 @@ export const toAppliance = (r: Row): Appliance => ({
   createdAt: r.created_at,
 })
 
+export const fromApplianceFields = (a: Omit<NewAppliance, 'clientId'>): Row => ({
+  type: a.type.trim(),
+  brand: a.brand.trim(),
+  model: a.model.trim(),
+  serial_number: nul(a.serialNumber ?? ''),
+  purchase_date: nul(a.purchaseDate ?? ''),
+  notes: nul(a.notes ?? ''),
+})
+
 export const fromAppliance = (a: NewAppliance, companyId: string): Row => ({
   company_id: companyId,
   client_id: a.clientId,

@@ -3,7 +3,7 @@ import { useData } from '../data/api'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
 import { QuoteRow } from '../components/QuoteRow'
-import { Card, EmptyState, InfoRow, LinkButton, List, ListRow, PageHeader, Section } from '../components/ui'
+import { Card, EmptyState, HeaderLink, InfoRow, LinkButton, List, ListRow, PageHeader, Section } from '../components/ui'
 
 export function ClientDetailPage() {
   const { id } = useParams()
@@ -27,7 +27,7 @@ export function ClientDetailPage() {
 
   return (
     <>
-      <PageHeader title={client.name} back />
+      <PageHeader title={client.name} back action={<HeaderLink to={`/clientes/${client.id}/editar`} icon="edit" label="Editar cliente" />} />
       <div className="px-4 md:px-0">
         <div className="grid grid-cols-2 gap-2.5">
           <a href={`tel:${tel}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white active:bg-emerald-700">

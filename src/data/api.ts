@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react'
-import type { Appliance, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
+import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 
 // Contrato común de datos. Lo implementan dos proveedores:
 //  - DemoDataProvider: datos de prueba en el navegador (sin Supabase).
@@ -21,14 +21,25 @@ export interface DataApi {
   repairs: Repair[]
   quotes: Quote[]
   addClient(data: NewClient): Promise<Client>
+  updateClient(id: string, data: NewClient): Promise<void>
+  /** Borra el cliente con sus equipos, reparaciones y presupuestos. */
+  deleteClient(id: string): Promise<void>
   addAppliance(data: NewAppliance): Promise<Appliance>
+  updateAppliance(id: string, data: Omit<NewAppliance, 'clientId'>): Promise<void>
+  /** Borra el equipo con sus reparaciones. */
+  deleteAppliance(id: string): Promise<void>
   addRepair(data: NewRepair): Promise<Repair>
   updateRepair(id: string, patch: RepairPatch): Promise<void>
   setRepairStatus(id: string, status: RepairStatus): Promise<void>
+  deleteRepair(id: string): Promise<void>
   updateCompany(patch: Partial<CompanySettings>): Promise<void>
   addQuote(data: NewQuote): Promise<Quote>
   updateQuote(id: string, patch: QuotePatch): Promise<void>
   deleteQuote(id: string): Promise<void>
+  /** Fotos y firma de una reparación. */
+  listAttachments(repairId: string): Promise<Attachment[]>
+  addAttachment(repairId: string, file: Blob, fileName: string): Promise<Attachment>
+  deleteAttachment(attachment: Attachment): Promise<void>
   /** Solo en modo demo. */
   resetDemo?(): void
   /** Solo en modo nube. */

@@ -9,13 +9,15 @@ export interface WorkOrderData {
   client: Client
   appliance: Appliance
   repair: Repair
+  /** Firma del cliente (PNG en data URL). */
+  signature?: string
 }
 
 export function workOrderFileName(repair: Repair) {
   return `Parte-${repair.reference}.pdf`
 }
 
-export async function buildWorkOrderPdf({ company, client, appliance, repair }: WorkOrderData): Promise<Blob> {
+export async function buildWorkOrderPdf({ company, client, appliance, repair, signature }: WorkOrderData): Promise<Blob> {
   const doc = await newDoc(`Parte de trabajo ${repair.reference}`, company)
 
   let y = header(doc, company, 'PARTE DE TRABAJO', [
@@ -53,7 +55,7 @@ export async function buildWorkOrderPdf({ company, client, appliance, repair }: 
     euro((baseC + vatC) / 100),
     `Estado: ${STATUS_LABEL[repair.status]}`,
   )
-  signatureBoxes(doc, y, ['Firma del técnico', 'Conformidad del cliente'])
+  signatureBoxes(doc, y, ['Firma del técnico', 'Conformidad del cliente'], [undefined, signature])
   footer(doc, `${company.name} · Parte ${repair.reference}`)
   return doc.output('blob')
 }

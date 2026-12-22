@@ -16,6 +16,8 @@ import { RepairDetailPage } from './pages/RepairDetailPage'
 import { NewRepairPage } from './pages/NewRepairPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { QuotesPage } from './pages/QuotesPage'
+import { EditClientPage } from './pages/EditClientPage'
+import { EditAppliancePage } from './pages/EditAppliancePage'
 import { NewQuotePage } from './pages/NewQuotePage'
 import { QuoteDetailPage } from './pages/QuoteDetailPage'
 import { EmptyState, PageHeader } from './components/ui'
@@ -36,9 +38,11 @@ export default function App() {
             <Route path="clientes" element={<ClientsPage />} />
             <Route path="clientes/nuevo" element={<NewClientPage />} />
             <Route path="clientes/:id" element={<ClientDetailPage />} />
+            <Route path="clientes/:id/editar" element={<EditClientPage />} />
             <Route path="electrodomesticos" element={<AppliancesPage />} />
             <Route path="electrodomesticos/nuevo" element={<NewAppliancePage />} />
             <Route path="electrodomesticos/:id" element={<ApplianceDetailPage />} />
+            <Route path="electrodomesticos/:id/editar" element={<EditAppliancePage />} />
             <Route path="reparaciones" element={<RepairsPage />} />
             <Route path="reparaciones/nueva" element={<NewRepairPage />} />
             <Route path="reparaciones/:id" element={<RepairDetailPage />} />

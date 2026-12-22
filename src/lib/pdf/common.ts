@@ -124,17 +124,32 @@ export function totalsBlock(doc: jsPDF, y: number, rows: [string, string][], tot
   return totY + 10 + 12
 }
 
-/** Recuadros de firma. */
-export function signatureBoxes(doc: jsPDF, y: number, labels: string[]) {
+/** Recuadros de firma. Cada uno puede llevar la imagen de una firma (PNG en data URL). */
+export function signatureBoxes(doc: jsPDF, y: number, labels: string[], images: (string | undefined)[] = []) {
   y = ensureSpace(doc, y, 34)
   const w = labels.length === 1 ? 88 : (CONTENT_W - 10) / 2
+  const h = 26
   labels.forEach((label, i) => {
     const x = labels.length === 1 ? PAGE_W - M - w : M + i * (w + 10)
-    doc.setDrawColor(...LINE).setLineWidth(0.3).roundedRect(x, y, w, 26, 2, 2, 'S')
+    doc.setDrawColor(...LINE).setLineWidth(0.3).roundedRect(x, y, w, h, 2, 2, 'S')
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED)
     doc.text(label, x + 3, y + 5)
+    const img = images[i]
+    if (img) {
+      try {
+        const props = doc.getImageProperties(img)
+        const boxW = w - 6
+        const boxH = h - 9
+        const scale = Math.min(boxW / props.width, boxH / props.height)
+        const iw = props.width * scale
+        const ih = props.height * scale
+        doc.addImage(img, 'PNG', x + 3 + (boxW - iw) / 2, y + 7 + (boxH - ih) / 2, iw, ih)
+      } catch {
+        /* si la imagen no se puede leer, el recuadro queda vacío */
+      }
+    }
   })
-  return y + 32
+  return y + h + 6
 }
 
 /** Pie con nombre y número de página en todas las páginas. */

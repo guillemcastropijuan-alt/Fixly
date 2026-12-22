@@ -25,17 +25,16 @@ export function StatusControl({ status, onChange }: { status: RepairStatus; onCh
       <div className="flex items-center gap-2">
         <button
           onClick={() => setOpen(true)}
-          className="flex h-12 flex-1 items-center justify-between gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 active:bg-slate-50"
+          className="flex h-12 min-w-0 flex-1 items-center justify-between gap-1 rounded-xl bg-white px-3 ring-1 ring-slate-200 active:bg-slate-50"
+          aria-label="Cambiar estado"
         >
           <StatusBadge status={status} />
-          <span className="flex items-center gap-1 text-sm text-slate-500">
-            Cambiar <Icon name="chevronDown" className="size-4" />
-          </span>
+          <Icon name="chevronDown" className="size-5 shrink-0 text-slate-400" />
         </button>
         {next && (
           <button
             onClick={() => onChange(next)}
-            className="h-12 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white active:bg-brand-dark"
+            className="h-12 max-w-[55%] shrink-0 truncate rounded-xl bg-brand px-3 text-sm font-semibold text-white active:bg-brand-dark"
           >
             → {STATUS_LABEL[next]}
           </button>

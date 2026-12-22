@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Repair } from '../types'
 import { useData, useLookup, type RepairPatch } from '../data/api'
 
@@ -9,6 +9,10 @@ import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
 import { Card, EmptyState, Field, List, PageHeader, Section, TextArea, TextInput } from '../components/ui'
 import { QuoteRow } from '../components/QuoteRow'
+import { RepairMedia } from '../components/RepairMedia'
+import { useAttachments } from '../hooks/useAttachments'
+import { blobToDataUrl } from '../lib/image'
+import { SIGNATURE_FILE } from '../types'
 import { PdfButton } from '../components/PdfButton'
 import { buildWorkOrderPdf, workOrderFileName } from '../lib/pdf/workOrder'
 
@@ -29,7 +33,10 @@ export function RepairDetailPage() {
 }
 
 function RepairDetail({ repair }: { repair: Repair }) {
-  const { updateRepair, setRepairStatus, company, quotes } = useData()
+  const { updateRepair, setRepairStatus, deleteRepair, company, quotes } = useData()
+  const navigate = useNavigate()
+  const attachments = useAttachments(repair.id)
+  const signature = attachments.items?.find((x) => x.fileName === SIGNATURE_FILE)
   const repairQuotes = quotes.filter((q) => q.repairId === repair.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))
   const { client, appliance } = useLookup()
   const c = client(repair.clientId)
@@ -118,13 +125,19 @@ function RepairDetail({ repair }: { repair: Repair }) {
           </Card>
         </Section>
 
+        <RepairMedia repairId={repair.id} attachments={attachments} />
+
         {c && a && (
           <div className="mt-6">
             <PdfButton
               label="Parte de trabajo (PDF)"
               title={`Parte de trabajo ${repair.reference}`}
               fileName={workOrderFileName(repair)}
-              build={() => buildWorkOrderPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft, status: repair.status } })}
+              build={async () => {
+                let sig: string | undefined
+                if (signature) sig = await fetch(signature.url).then((r) => r.blob()).then(blobToDataUrl).catch(() => undefined)
+                return buildWorkOrderPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft, status: repair.status }, signature: sig })
+              }}
               beforeGenerate={save}
             />
           </div>
@@ -149,6 +162,21 @@ function RepairDetail({ repair }: { repair: Repair }) {
             <TextArea value={draft.internalNotes ?? ''} onChange={(e) => set('internalNotes', e.target.value)} onBlur={save} placeholder="Solo las ves tú. No salen en los documentos." />
           </Card>
         </Section>
+
+        <button
+          onClick={async () => {
+            if (!confirm(`¿Borrar la reparación ${repair.reference}? Sus presupuestos se conservan. No se puede deshacer.`)) return
+            try {
+              await deleteRepair(repair.id)
+              navigate('/reparaciones', { replace: true })
+            } catch {
+              /* el aviso ya se muestra */
+            }
+          }}
+          className="mt-8 mb-2 h-11 w-full rounded-xl text-sm font-semibold text-red-600 active:bg-red-50"
+        >
+          Borrar reparación
+        </button>
       </div>
     </>
   )

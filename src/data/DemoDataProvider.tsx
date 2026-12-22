@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Appliance, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { uid } from '../lib/format'
 import { mockAppliances, mockClients, mockCompany, mockQuotes, mockRepairs } from './mock'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
@@ -61,6 +61,44 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
     const client: Client = { ...data, id: uid(), createdAt: new Date().toISOString() }
     setState((s) => ({ ...s, clients: [client, ...s.clients] }))
     return client
+  }, [])
+
+  const updateClient = useCallback(async (id: string, data: NewClient) => {
+    setState((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? { ...c, ...data } : c)) }))
+  }, [])
+
+  const deleteClient = useCallback(async (id: string) => {
+    setState((s) => ({
+      ...s,
+      clients: s.clients.filter((c) => c.id !== id),
+      appliances: s.appliances.filter((a) => a.clientId !== id),
+      repairs: s.repairs.filter((r) => r.clientId !== id),
+      quotes: s.quotes.filter((q) => q.clientId !== id),
+    }))
+  }, [])
+
+  const updateAppliance = useCallback(async (id: string, data: Omit<NewAppliance, 'clientId'>) => {
+    setState((s) => ({ ...s, appliances: s.appliances.map((a) => (a.id === id ? { ...a, ...data } : a)) }))
+  }, [])
+
+  const deleteAppliance = useCallback(async (id: string) => {
+    setState((s) => {
+      const gone = new Set(s.repairs.filter((r) => r.applianceId === id).map((r) => r.id))
+      return {
+        ...s,
+        appliances: s.appliances.filter((a) => a.id !== id),
+        repairs: s.repairs.filter((r) => !gone.has(r.id)),
+        quotes: s.quotes.map((q) => (q.repairId && gone.has(q.repairId) ? { ...q, repairId: undefined } : q)),
+      }
+    })
+  }, [])
+
+  const deleteRepair = useCallback(async (id: string) => {
+    setState((s) => ({
+      ...s,
+      repairs: s.repairs.filter((r) => r.id !== id),
+      quotes: s.quotes.map((q) => (q.repairId === id ? { ...q, repairId: undefined } : q)),
+    }))
   }, [])
 
   const addAppliance = useCallback(async (data: NewAppliance) => {
@@ -128,11 +166,23 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, quotes: s.quotes.filter((q) => q.id !== id) }))
   }, [])
 
+  // En modo demo las fotos viven solo en memoria (se pierden al recargar).
+  const files = useRef(new Map<string, Attachment[]>())
+  const listAttachments = useCallback(async (repairId: string) => [...(files.current.get(repairId) ?? [])], [])
+  const addAttachment = useCallback(async (repairId: string, file: Blob, fileName: string) => {
+    const att: Attachment = { id: uid(), repairId, fileName, mimeType: file.type, url: URL.createObjectURL(file), createdAt: new Date().toISOString() }
+    files.current.set(repairId, [...(files.current.get(repairId) ?? []), att])
+    return att
+  }, [])
+  const deleteAttachment = useCallback(async (att: Attachment) => {
+    files.current.set(att.repairId, (files.current.get(att.repairId) ?? []).filter((a) => a.id !== att.id))
+  }, [])
+
   const resetDemo = useCallback(() => setState(initialState()), [])
 
   const api = useMemo<DataApi>(
-    () => ({ mode: 'demo', ...state, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, addQuote, updateQuote, deleteQuote, resetDemo }),
-    [state, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, addQuote, updateQuote, deleteQuote, resetDemo],
+    () => ({ mode: 'demo', ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, resetDemo }),
+    [state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, resetDemo],
   )
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>

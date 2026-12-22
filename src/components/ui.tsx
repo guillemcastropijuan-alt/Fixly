@@ -29,6 +29,15 @@ export function PageHeader({ title, subtitle, back, action }: { title: string; s
   )
 }
 
+/** Botón de icono para la cabecera (p. ej. editar). */
+export function HeaderLink({ to, icon, label }: { to: string; icon: IconName; label: string }) {
+  return (
+    <Link to={to} className="grid size-11 shrink-0 place-items-center rounded-full text-brand active:bg-blue-50" aria-label={label} title={label}>
+      <Icon name={icon} className="size-5" />
+    </Link>
+  )
+}
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl bg-white ring-1 ring-slate-200/80 ${className}`}>{children}</div>
 }

@@ -80,3 +80,18 @@ export interface Quote {
   items: QuoteItem[]
   createdAt: string
 }
+
+/** Foto o documento adjunto a una reparación. */
+export interface Attachment {
+  id: string
+  repairId: string
+  fileName: string
+  mimeType?: string
+  /** Dirección temporal para verla (enlace firmado o local). */
+  url: string
+  storagePath?: string
+  createdAt: string
+}
+
+/** Nombre reservado para la firma del cliente. */
+export const SIGNATURE_FILE = 'firma-cliente.png'

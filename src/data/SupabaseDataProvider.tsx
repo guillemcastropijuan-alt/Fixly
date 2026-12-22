@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import type { Appliance, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
+import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
-import { fromAppliance, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
+import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
 import { Toast } from '../components/Toast'
@@ -102,6 +102,72 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       return client
     },
     [db, companyId, patchData, fail],
+  )
+
+  const updateClient = useCallback(
+    async (id: string, input: NewClient) => {
+      const row = fromClient(input, companyId)
+      delete (row as Record<string, unknown>).company_id
+      const { error } = await db.from('clients').update(row).eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => ({ ...d, clients: d.clients.map((c) => (c.id === id ? { ...c, ...input } : c)) }))
+    },
+    [db, companyId, patchData, fail],
+  )
+
+  const deleteClient = useCallback(
+    async (id: string) => {
+      // La base de datos borra en cascada sus equipos, reparaciones y presupuestos
+      const { error } = await db.from('clients').delete().eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => ({
+        ...d,
+        clients: d.clients.filter((c) => c.id !== id),
+        appliances: d.appliances.filter((a) => a.clientId !== id),
+        repairs: d.repairs.filter((r) => r.clientId !== id),
+        quotes: d.quotes.filter((q) => q.clientId !== id),
+      }))
+    },
+    [db, patchData, fail],
+  )
+
+  const updateAppliance = useCallback(
+    async (id: string, input: Omit<NewAppliance, 'clientId'>) => {
+      const { error } = await db.from('appliances').update(fromApplianceFields(input)).eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => ({ ...d, appliances: d.appliances.map((a) => (a.id === id ? { ...a, ...input } : a)) }))
+    },
+    [db, patchData, fail],
+  )
+
+  const deleteAppliance = useCallback(
+    async (id: string) => {
+      const { error } = await db.from('appliances').delete().eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => {
+        const gone = new Set(d.repairs.filter((r) => r.applianceId === id).map((r) => r.id))
+        return {
+          ...d,
+          appliances: d.appliances.filter((a) => a.id !== id),
+          repairs: d.repairs.filter((r) => !gone.has(r.id)),
+          quotes: d.quotes.map((q) => (q.repairId && gone.has(q.repairId) ? { ...q, repairId: undefined } : q)),
+        }
+      })
+    },
+    [db, patchData, fail],
+  )
+
+  const deleteRepair = useCallback(
+    async (id: string) => {
+      const { error } = await db.from('repairs').delete().eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => ({
+        ...d,
+        repairs: d.repairs.filter((r) => r.id !== id),
+        quotes: d.quotes.map((q) => (q.repairId === id ? { ...q, repairId: undefined } : q)),
+      }))
+    },
+    [db, patchData, fail],
   )
 
   const addAppliance = useCallback(
@@ -230,6 +296,60 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     [db, patchData, fail],
   )
 
+  // ---------- Fotos y firma: archivos en el bucket privado "attachments" ----------
+  // Ruta: <empresa>/<reparación>/<archivo>. Las políticas de Storage solo dejan
+  // tocar archivos cuya primera carpeta sea una empresa del usuario.
+  const listAttachments = useCallback(
+    async (repairId: string): Promise<Attachment[]> => {
+      const { data: rows, error } = await db.from('repair_attachments').select('*').eq('repair_id', repairId).order('created_at')
+      if (error) return fail(error)
+      if (!rows?.length) return []
+      const { data: signed, error: sErr } = await db.storage.from('attachments').createSignedUrls(rows.map((r) => r.storage_path), 60 * 60)
+      if (sErr) return fail(sErr)
+      const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]))
+      return rows.map((r) => ({
+        id: r.id,
+        repairId: r.repair_id,
+        fileName: r.file_name,
+        mimeType: r.mime_type ?? undefined,
+        storagePath: r.storage_path,
+        url: urlByPath.get(r.storage_path) ?? '',
+        createdAt: r.created_at,
+      }))
+    },
+    [db, fail],
+  )
+
+  const addAttachment = useCallback(
+    async (repairId: string, file: Blob, fileName: string): Promise<Attachment> => {
+      const ext = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : 'jpg'
+      const path = `${companyId}/${repairId}/${crypto.randomUUID()}.${ext}`
+      const { error: upErr } = await db.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false })
+      if (upErr) return fail(upErr)
+      const { data: row, error } = await db
+        .from('repair_attachments')
+        .insert({ company_id: companyId, repair_id: repairId, storage_path: path, file_name: fileName, mime_type: file.type || null })
+        .select()
+        .single()
+      if (error) {
+        await db.storage.from('attachments').remove([path])
+        return fail(error)
+      }
+      const { data: signed } = await db.storage.from('attachments').createSignedUrl(path, 60 * 60)
+      return { id: row.id, repairId, fileName, mimeType: file.type, storagePath: path, url: signed?.signedUrl ?? URL.createObjectURL(file), createdAt: row.created_at }
+    },
+    [db, companyId, fail],
+  )
+
+  const deleteAttachment = useCallback(
+    async (att: Attachment) => {
+      const { error } = await db.from('repair_attachments').delete().eq('id', att.id)
+      if (error) return fail(error)
+      if (att.storagePath) await db.storage.from('attachments').remove([att.storagePath])
+    },
+    [db, fail],
+  )
+
   const signOut = useCallback(async () => {
     await db.auth.signOut()
   }, [db])
@@ -244,18 +364,26 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         repairs: data.repairs,
         quotes: data.quotes,
         addClient,
+        updateClient,
+        deleteClient,
         addAppliance,
+        updateAppliance,
+        deleteAppliance,
         addRepair,
         updateRepair,
         setRepairStatus,
+        deleteRepair,
         updateCompany,
         addQuote,
         updateQuote,
         deleteQuote,
+        listAttachments,
+        addAttachment,
+        deleteAttachment,
         userEmail: session.user.email,
         signOut,
       },
-    [data, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, addQuote, updateQuote, deleteQuote, session.user.email, signOut],
+    [data, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, session.user.email, signOut],
   )
 
   if (phase.kind === 'loading') return <FullScreenMessage loading title="Cargando…" />
