@@ -1,21 +1,28 @@
-// Service worker mínimo: hace la app instalable y carga rápido.
-// No hay sincronización offline de datos (fuera del alcance de la v1).
-// - Navegación: red primero; si no hay conexión, la última versión de la app.
-// - Recursos estáticos con hash (/assets/*): caché primero.
-// - Peticiones a Supabase u otros dominios: nunca se cachean.
+// Service worker: hace la app instalable y permite abrirla sin conexión.
+// - Al instalarse guarda todas las piezas de la app (la lista la rellena vite.config.ts).
+// - Navegación: red primero, y la copia guardada si no hay red o tarda demasiado.
+// - Peticiones a Supabase u otros dominios: nunca se guardan aquí.
 
-const CACHE = 'bolty-v1'
+const VERSION = '__VERSION__'
+const FILES = [/*__FILES__*/]
+const CACHE = `bolty-${VERSION}`
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])))
-  self.skipWaiting()
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', ...FILES]))
+      .then(() => self.skipWaiting()),
+  )
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   )
-  self.clients.claim()
 })
 
 self.addEventListener('fetch', (event) => {
@@ -25,28 +32,12 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put('/', copy))
-          return res
-        })
-        .catch(() => caches.match('/')),
+      Promise.race([fetch(req), new Promise((_, reject) => setTimeout(() => reject(new Error('lento')), 5000))]).catch(async () => (await caches.match('/')) ?? fetch(req)),
     )
     return
   }
 
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
-    event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            const copy = res.clone()
-            caches.open(CACHE).then((c) => c.put(req, copy))
-            return res
-          }),
-      ),
-    )
+    event.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)))
   }
 })

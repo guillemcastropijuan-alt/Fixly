@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
 import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
-import { deliveredAfter } from '../lib/warranty'
 import { clearUnsaved } from '../lib/unsaved'
 import type { ImportBatch } from '../lib/transfer/buildImport'
+import { idb } from '../lib/idb'
+import { NO_REFERENCE, uid } from '../lib/format'
+import { useOutbox } from '../hooks/useOutbox'
+import { applyChange, isRetryable, listQueue, type Change } from './outbox'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
 import { Toast } from '../components/Toast'
@@ -21,6 +24,7 @@ interface Loaded {
   repairs: Repair[]
   quotes: Quote[]
   hasAgenda: boolean
+  hasBranding: boolean
 }
 
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
@@ -46,6 +50,9 @@ async function allRows(db: SupabaseClient, table: string, companyId: string, ord
 }
 
 async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
+  // Sin una sesión válida la base de datos respondería "vacío", no "error"
+  const { data: auth } = await db.auth.getSession()
+  if (auth.session?.user.id !== userId) throw new Error('network')
   const { data: members, error: mErr } = await db
     .from('company_members')
     .select('company_id')
@@ -66,6 +73,7 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
     db.from('repairs').select('visit_at').limit(1),
   ])
   if (company.error) throw company.error
+  if (agenda.error && isRetryable(agenda.error)) throw agenda.error
 
   return {
     kind: 'ready',
@@ -77,13 +85,18 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
       repairs: repairs.map(toRepair),
       quotes: quotes.map(toQuote),
       hasAgenda: !agenda.error,
+      hasBranding: 'logo' in company.data!,
     },
   }
 }
 
+async function readSnapshot(userId: string) {
+  return ((await idb('snapshot', 'readonly', (st) => st.get(userId)).catch(() => null)) as Loaded | null) ?? null
+}
+
 function errorText(e: unknown) {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : ''
-  if (/fetch|network/i.test(msg)) return 'Sin conexión. Revisa internet e inténtalo de nuevo.'
+  if (/fetch|network|load failed|timeout/i.test(msg)) return 'Sin conexión. Revisa internet e inténtalo de nuevo.'
   return msg ? `No se ha podido guardar: ${msg}` : 'No se ha podido guardar.'
 }
 
@@ -92,13 +105,38 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [toast, setToast] = useState<string | null>(null)
 
-  const fetchAll = useCallback(
-    () =>
-      loadAll(db, userId)
-        .then(setPhase)
-        .catch((e) => setPhase({ kind: 'error', message: errorText(e).replace('No se ha podido guardar', 'No se han podido cargar los datos') })),
-    [db, userId],
-  )
+  // Datos del servidor, más los cambios que aún están en la cola de este móvil.
+  // Se mira la cola antes y después de cargar para no perder nada por el camino.
+  const fetchAll = useCallback(async () => {
+    const queue = () => listQueue(userId).catch(() => [])
+    const before = await queue()
+    const loading = loadAll(db, userId).then(async (p): Promise<Phase> => {
+      if (p.kind !== 'ready') return p
+      const seen = new Map([...before, ...(await queue())].map((q) => [q.seq, q.change]))
+      return { kind: 'ready', data: [...seen.values()].reduce<Loaded>(applyChange, p.data) }
+    })
+    try {
+      // Con mala cobertura no se espera más de 8 s si hay una copia en el móvil
+      let slow = false
+      const timer = setTimeout(async () => {
+        slow = true
+        const copy = await readSnapshot(userId)
+        if (slow && copy) setPhase((p) => (p.kind === 'ready' ? p : { kind: 'ready', data: before.map((q) => q.change).reduce<Loaded>(applyChange, copy) }))
+      }, navigator.onLine ? 8000 : 0)
+      const result = await loading.finally(() => {
+        slow = false
+        clearTimeout(timer)
+      })
+      setPhase(result)
+    } catch (e) {
+      const copy = isRetryable(e) ? await readSnapshot(userId) : null
+      setPhase((p) => {
+        if (p.kind === 'ready') return p // ya se está trabajando: mejor lo que hay
+        if (copy) return { kind: 'ready', data: before.map((q) => q.change).reduce<Loaded>(applyChange, copy) }
+        return { kind: 'error', message: errorText(e).replace('No se ha podido guardar', 'No se han podido cargar los datos') }
+      })
+    }
+  }, [db, userId])
   const reload = useCallback(() => {
     setPhase({ kind: 'loading' })
     fetchAll()
@@ -120,30 +158,89 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     throw e
   }, [])
 
+  // ---------- Trabajar sin cobertura ----------
+  const onSent = useCallback(
+    (c: Change, reference?: string) => {
+      if (c.type === 'addRepair' && reference) patchData((d) => ({ ...d, repairs: d.repairs.map((r) => (r.id === c.repair.id ? { ...r, reference } : r)) }))
+    },
+    [patchData],
+  )
+  const { pending, failed, enqueue, flush, retryFailed, discard } = useOutbox(db, userId, onSent)
+
+  // Copia de los datos en el móvil, para poder abrir la app sin conexión
+  useEffect(() => {
+    if (!data) return
+    const t = setTimeout(() => {
+      idb('snapshot', 'readwrite', (st) => st.put(data, userId)).catch(() => {})
+    }, 800)
+    return () => clearTimeout(t)
+  }, [data, userId])
+
+  // Al volver la red: subir lo pendiente y traer lo nuevo
+  const wasOffline = useRef(!navigator.onLine)
+  useEffect(() => {
+    const off = () => {
+      wasOffline.current = true
+    }
+    const on = () => {
+      if (wasOffline.current) flush().then(fetchAll)
+      wasOffline.current = false
+    }
+    window.addEventListener('offline', off)
+    window.addEventListener('online', on)
+    return () => {
+      window.removeEventListener('offline', off)
+      window.removeEventListener('online', on)
+    }
+  }, [flush, fetchAll])
+
+  /** Cambio que funciona sin red: se ve al momento y sube cuando pueda. */
+  const change = useCallback(
+    async (c: Change) => {
+      patchData((d) => applyChange(d, c))
+      try {
+        await enqueue(companyId, c)
+      } catch (e) {
+        await fetchAll() // el servidor lo ha rechazado: se vuelve a lo que hay de verdad
+        fail(e)
+      }
+    },
+    [patchData, enqueue, companyId, fetchAll, fail],
+  )
+
+  /** Lo que no se puede dejar para luego (borrar, presupuestos…) necesita red y la cola vacía. */
+  const needsNetwork = useCallback(async () => {
+    if (navigator.onLine) {
+      await flush()
+      if (!(await listQueue(userId).catch(() => [])).some((q) => !q.failed)) return
+    }
+    fail(new Error('network'))
+  }, [flush, userId, fail])
+
   const addClient = useCallback(
     async (input: NewClient) => {
-      const { data: row, error } = await db.from('clients').insert(fromClient(input, companyId)).select().single()
-      if (error) return fail(error)
-      const client = toClient(row)
-      patchData((d) => ({ ...d, clients: [client, ...d.clients] }))
+      const client: Client = { ...input, id: uid(), createdAt: new Date().toISOString() }
+      await change({ type: 'addClient', client })
       return client
     },
-    [db, companyId, patchData, fail],
+    [change],
   )
 
   const updateClient = useCallback(
     async (id: string, input: NewClient) => {
+      await needsNetwork()
       const row = fromClient(input, companyId)
       delete (row as Record<string, unknown>).company_id
       const { error } = await db.from('clients').update(row).eq('id', id)
       if (error) return fail(error)
       patchData((d) => ({ ...d, clients: d.clients.map((c) => (c.id === id ? { ...c, ...input } : c)) }))
     },
-    [db, companyId, patchData, fail],
+    [needsNetwork, db, companyId, patchData, fail],
   )
 
   const deleteClient = useCallback(
     async (id: string) => {
+      await needsNetwork()
       // La base de datos borra en cascada sus equipos, reparaciones y presupuestos
       const { error } = await db.from('clients').delete().eq('id', id)
       if (error) return fail(error)
@@ -155,20 +252,22 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         quotes: d.quotes.filter((q) => q.clientId !== id),
       }))
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   const updateAppliance = useCallback(
     async (id: string, input: Omit<NewAppliance, 'clientId'>) => {
+      await needsNetwork()
       const { error } = await db.from('appliances').update(fromApplianceFields(input)).eq('id', id)
       if (error) return fail(error)
       patchData((d) => ({ ...d, appliances: d.appliances.map((a) => (a.id === id ? { ...a, ...input } : a)) }))
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   const deleteAppliance = useCallback(
     async (id: string) => {
+      await needsNetwork()
       const { error } = await db.from('appliances').delete().eq('id', id)
       if (error) return fail(error)
       patchData((d) => {
@@ -181,11 +280,12 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         }
       })
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   const deleteRepair = useCallback(
     async (id: string) => {
+      await needsNetwork()
       const { error } = await db.from('repairs').delete().eq('id', id)
       if (error) return fail(error)
       patchData((d) => ({
@@ -194,76 +294,45 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         quotes: d.quotes.map((q) => (q.repairId === id ? { ...q, repairId: undefined } : q)),
       }))
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   const addAppliance = useCallback(
     async (input: NewAppliance) => {
-      const { data: row, error } = await db.from('appliances').insert(fromAppliance(input, companyId)).select().single()
-      if (error) return fail(error)
-      const appliance = toAppliance(row)
-      patchData((d) => ({ ...d, appliances: [appliance, ...d.appliances] }))
+      const appliance: Appliance = { ...input, id: uid(), createdAt: new Date().toISOString() }
+      await change({ type: 'addAppliance', appliance })
       return appliance
     },
-    [db, companyId, patchData, fail],
+    [change],
   )
 
   const addRepair = useCallback(
     async (input: NewRepair) => {
-      // El número de referencia (R-AAAA-0001) lo asigna la base de datos.
-      const { data: row, error } = await db
-        .from('repairs')
-        .insert({
-          company_id: companyId,
-          client_id: input.clientId,
-          appliance_id: input.applianceId,
-          problem: input.problem,
-          internal_notes: input.internalNotes ?? null,
-        })
-        .select()
-        .single()
-      if (error) return fail(error)
-      const repair = toRepair(row)
-      patchData((d) => ({ ...d, repairs: [repair, ...d.repairs] }))
+      // El número (R-AAAA-0001) lo asigna la base de datos al subirla.
+      const repair: Repair = { ...input, id: uid(), reference: NO_REFERENCE, createdAt: new Date().toISOString(), laborCost: 0, partsCost: 0, status: 'pendiente' }
+      await change({ type: 'addRepair', repair })
       return repair
     },
-    [db, companyId, patchData, fail],
+    [change],
   )
 
-  const updateRepair = useCallback(
-    async (id: string, patch: RepairPatch) => {
-      // Actualización optimista: se ve al instante y se deshace si falla.
-      let previous: Repair | undefined
-      patchData((d) => ({
-        ...d,
-        repairs: d.repairs.map((r) => {
-          if (r.id !== id) return r
-          previous = r
-          return { ...r, ...patch, ...(patch.status && patch.status !== r.status ? { deliveredAt: deliveredAfter(patch.status) } : {}) }
-        }),
-      }))
-      const { error } = await db.from('repairs').update(fromRepairPatch(patch)).eq('id', id)
-      if (error) {
-        if (previous) patchData((d) => ({ ...d, repairs: d.repairs.map((r) => (r.id === id ? previous! : r)) }))
-        fail(error)
-      }
-    },
-    [db, patchData, fail],
-  )
+  const updateRepair = useCallback((id: string, patch: RepairPatch) => change({ type: 'updateRepair', id, patch }), [change])
 
   const setRepairStatus = useCallback((id: string, status: RepairStatus) => updateRepair(id, { status }), [updateRepair])
 
   const updateCompany = useCallback(
     async (patch: Partial<CompanySettings>) => {
+      await needsNetwork()
       const { error } = await db.from('companies').update(fromCompany(patch)).eq('id', companyId)
       if (error) return fail(error)
       patchData((d) => ({ ...d, company: { ...d.company, ...patch } }))
     },
-    [db, companyId, patchData, fail],
+    [needsNetwork, db, companyId, patchData, fail],
   )
 
   const addQuote = useCallback(
     async (input: NewQuote) => {
+      await needsNetwork()
       // El número (P-AAAA-0001) lo asigna la base de datos.
       const { data: row, error } = await db
         .from('quotes')
@@ -286,11 +355,12 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       patchData((d) => ({ ...d, quotes: [quote, ...d.quotes] }))
       return quote
     },
-    [db, companyId, data?.company.defaultVat, patchData, fail],
+    [needsNetwork, db, companyId, data?.company.defaultVat, patchData, fail],
   )
 
   const updateQuote = useCallback(
     async (id: string, patch: QuotePatch) => {
+      await needsNetwork()
       let previous: Quote | undefined
       patchData((d) => ({
         ...d,
@@ -311,16 +381,17 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         fail(error)
       }
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   const deleteQuote = useCallback(
     async (id: string) => {
+      await needsNetwork()
       const { error } = await db.from('quotes').delete().eq('id', id)
       if (error) return fail(error)
       patchData((d) => ({ ...d, quotes: d.quotes.filter((q) => q.id !== id) }))
     },
-    [db, patchData, fail],
+    [needsNetwork, db, patchData, fail],
   )
 
   // ---------- Fotos y firma: archivos en el bucket privado "attachments" ----------
@@ -328,54 +399,56 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   // tocar archivos cuya primera carpeta sea una empresa del usuario.
   const listAttachments = useCallback(
     async (repairId: string): Promise<Attachment[]> => {
-      const { data: rows, error } = await db.from('repair_attachments').select('*').eq('repair_id', repairId).order('created_at')
-      if (error) return fail(error)
-      if (!rows?.length) return []
-      const { data: signed, error: sErr } = await db.storage.from('attachments').createSignedUrls(rows.map((r) => r.storage_path), 60 * 60)
-      if (sErr) return fail(sErr)
-      const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]))
-      return rows.map((r) => ({
-        id: r.id,
-        repairId: r.repair_id,
-        fileName: r.file_name,
-        mimeType: r.mime_type ?? undefined,
-        storagePath: r.storage_path,
-        url: urlByPath.get(r.storage_path) ?? '',
-        createdAt: r.created_at,
-      }))
+      const load = async () => {
+        const { data: rows, error } = await db.from('repair_attachments').select('*').eq('repair_id', repairId).order('created_at')
+        if (error) throw error
+        if (!rows.length) return []
+        const { data: signed, error: sErr } = await db.storage.from('attachments').createSignedUrls(rows.map((r) => r.storage_path), 60 * 60)
+        if (sErr) throw sErr
+        const urlByPath = new Map(signed.map((x) => [x.path, x.signedUrl]))
+        return rows.map((r): Attachment => ({
+          id: r.id,
+          repairId: r.repair_id,
+          fileName: r.file_name,
+          mimeType: r.mime_type ?? undefined,
+          storagePath: r.storage_path,
+          url: urlByPath.get(r.storage_path) ?? '',
+          createdAt: r.created_at,
+        }))
+      }
+      const before = await listQueue(userId).catch(() => [])
+      let saved: Attachment[] = []
+      if (navigator.onLine) {
+        try {
+          saved = await load()
+        } catch (e) {
+          if (!isRetryable(e)) return fail(e)
+        }
+      }
+      // Más las que siguen en este móvil, menos las que se han borrado
+      const deleted = new Set<string>()
+      for (const { change: c } of before) {
+        if (c.type === 'addPhoto' && c.attachment.repairId === repairId && !saved.some((x) => x.id === c.attachment.id))
+          saved.push({ ...c.attachment, url: URL.createObjectURL(new Blob([c.bytes], { type: c.attachment.mimeType })) })
+        if (c.type === 'deletePhoto') deleted.add(c.id)
+      }
+      return saved.filter((x) => !deleted.has(x.id))
     },
-    [db, fail],
+    [db, userId, fail],
   )
 
   const addAttachment = useCallback(
     async (repairId: string, file: Blob, fileName: string): Promise<Attachment> => {
+      const id = uid()
       const ext = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : 'jpg'
-      const path = `${companyId}/${repairId}/${crypto.randomUUID()}.${ext}`
-      const { error: upErr } = await db.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false })
-      if (upErr) return fail(upErr)
-      const { data: row, error } = await db
-        .from('repair_attachments')
-        .insert({ company_id: companyId, repair_id: repairId, storage_path: path, file_name: fileName, mime_type: file.type || null })
-        .select()
-        .single()
-      if (error) {
-        await db.storage.from('attachments').remove([path])
-        return fail(error)
-      }
-      const { data: signed } = await db.storage.from('attachments').createSignedUrl(path, 60 * 60)
-      return { id: row.id, repairId, fileName, mimeType: file.type, storagePath: path, url: signed?.signedUrl ?? URL.createObjectURL(file), createdAt: row.created_at }
+      const attachment = { id, repairId, fileName, mimeType: file.type, storagePath: `${companyId}/${repairId}/${id}.${ext}`, createdAt: new Date().toISOString() }
+      await change({ type: 'addPhoto', attachment, bytes: await file.arrayBuffer() })
+      return { ...attachment, url: URL.createObjectURL(file) }
     },
-    [db, companyId, fail],
+    [companyId, change],
   )
 
-  const deleteAttachment = useCallback(
-    async (att: Attachment) => {
-      const { error } = await db.from('repair_attachments').delete().eq('id', att.id)
-      if (error) return fail(error)
-      if (att.storagePath) await db.storage.from('attachments').remove([att.storagePath])
-    },
-    [db, fail],
-  )
+  const deleteAttachment = useCallback((att: Attachment) => change({ type: 'deletePhoto', id: att.id, repairId: att.repairId, storagePath: att.storagePath }), [change])
 
   // ---------- Importación ----------
   const removeBatch = useCallback(
@@ -392,6 +465,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
 
   const importBatch = useCallback(
     async (batch: ImportBatch, onProgress?: (done: number, total: number) => void) => {
+      await needsNetwork()
       const total = batch.clients.length + batch.appliances.length + batch.repairs.length
       const steps = [
         ['clients', batch.clients.map((c) => ({ id: c.id, ...fromClient(c, companyId) }))],
@@ -416,11 +490,12 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       // Se recarga para traer los números de reparación que asigna la base de datos
       await fetchAll()
     },
-    [db, companyId, removeBatch, fetchAll, fail],
+    [needsNetwork, db, companyId, removeBatch, fetchAll, fail],
   )
 
   const undoImport = useCallback(
     async (batch: ImportBatch) => {
+      await needsNetwork()
       try {
         await removeBatch(batch)
       } catch (e) {
@@ -429,19 +504,38 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       }
       await fetchAll()
     },
-    [removeBatch, fetchAll, fail],
+    [needsNetwork, removeBatch, fetchAll, fail],
   )
 
   const signOut = useCallback(async () => {
+    const waiting = (await listQueue(userId).catch(() => [])).length
+    if (waiting && !confirm(`Hay ${waiting} ${waiting === 1 ? 'cambio' : 'cambios'} sin subir. Si cierras sesión se ${waiting === 1 ? 'perderá' : 'perderán'}. ¿Cerrar igualmente?`)) return
+    const { error } = await db.auth.signOut()
+    if (error) {
+      setToast('Para cerrar sesión hace falta conexión.')
+      return
+    }
+    // En el móvil no debe quedar ningún dato de clientes
     clearUnsaved()
-    await db.auth.signOut()
-  }, [db])
+    await discard(false).catch(() => {})
+    await idb('snapshot', 'readwrite', (st) => st.delete(userId)).catch(() => {})
+  }, [db, userId, discard])
+
+  const discardFailed = useCallback(async () => {
+    await discard(true)
+    await fetchAll()
+  }, [discard, fetchAll])
 
   const api = useMemo<DataApi | null>(
     () =>
       data && {
         mode: 'cloud',
         hasAgenda: data.hasAgenda,
+        hasBranding: data.hasBranding,
+        pending,
+        failed,
+        retryFailed,
+        discardFailed,
         company: data.company,
         clients: data.clients,
         appliances: data.appliances,
@@ -469,7 +563,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         userEmail: session.user.email,
         signOut,
       },
-    [data, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, session.user.email, signOut],
+    [data, pending, failed, retryFailed, discardFailed, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, session.user.email, signOut],
   )
 
   if (phase.kind === 'loading') return <FullScreenMessage loading title="Cargando…" />

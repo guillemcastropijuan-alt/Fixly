@@ -18,6 +18,14 @@ export interface DataApi {
   mode: 'demo' | 'cloud'
   /** false si a la base de datos aún le falta la migración de la agenda. */
   hasAgenda: boolean
+  /** false si falta la migración del logo y el color. */
+  hasBranding: boolean
+  /** Cambios guardados en el móvil que aún no se han subido. */
+  pending: number
+  /** Cambios que el servidor ha rechazado. */
+  failed: number
+  retryFailed?(): Promise<void>
+  discardFailed?(): Promise<void>
   company: CompanySettings
   clients: Client[]
   appliances: Appliance[]

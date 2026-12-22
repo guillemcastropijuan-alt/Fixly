@@ -39,7 +39,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
   const { updateRepair, setRepairStatus, deleteRepair, company, quotes, repairs, hasAgenda } = useData()
   const navigate = useNavigate()
   const attachments = useAttachments(repair.id)
-  const signature = attachments.items?.find((x) => x.fileName === SIGNATURE_FILE)
+  const signature = attachments.items?.filter((x) => x.fileName === SIGNATURE_FILE).at(-1)
   const repairQuotes = quotes.filter((q) => q.repairId === repair.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))
   const { client, appliance } = useLookup()
   const c = client(repair.clientId)
@@ -64,7 +64,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
               <Link to={`/clientes/${c.id}`} className="min-w-0 flex-1">
                 <div className="text-xs font-medium text-slate-500">Cliente</div>
                 <div className="truncate font-medium">{c.name}</div>
-                <div className="truncate text-sm text-slate-500">{c.address}, {c.city}</div>
+                <div className="truncate text-sm text-slate-500">{[c.address, c.city].filter(Boolean).join(', ')}</div>
               </Link>
               <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 active:bg-emerald-100" aria-label={`Llamar a ${c.name}`}>
                 <Icon name="phone" />
@@ -100,7 +100,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
         )}
         {state === 'pending' && (
           <p role="status" className="sticky top-20 z-10 mt-3 rounded-xl bg-amber-100 px-4 py-3 text-sm font-medium text-amber-900">
-            Sin guardar todavía: lo escrito está a salvo en este móvil y se guardará al recuperar la conexión.
+            Sin guardar todavía. Lo escrito sigue en este móvil y se volverá a intentar.
           </p>
         )}
 

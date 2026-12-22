@@ -74,7 +74,7 @@ export function NewRepairPage() {
           {client ? (
             <Selected
               title={client.name}
-              detail={`${client.phone} · ${client.city}`}
+              detail={[client.phone, client.city].filter(Boolean).join(' · ')}
               onClear={() => {
                 setClientId('')
                 setApplianceId('')
@@ -98,7 +98,7 @@ export function NewRepairPage() {
                     <li key={c.id}>
                       <button onClick={() => { setClientId(c.id); setQuery('') }} className="flex w-full flex-col items-start px-4 py-3 text-left active:bg-slate-50">
                         <span className="font-medium">{c.name}</span>
-                        <span className="text-sm text-slate-500">{c.phone} · {c.city}</span>
+                        <span className="text-sm text-slate-500">{[c.phone, c.city].filter(Boolean).join(' · ')}</span>
                       </button>
                     </li>
                   ))}

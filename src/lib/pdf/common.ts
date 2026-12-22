@@ -1,9 +1,11 @@
 import type { jsPDF } from 'jspdf'
 import type { CompanySettings } from '../../types'
+import { brandRgb, type Rgb } from '../color'
 
 // Piezas comunes de los documentos PDF (parte de trabajo y presupuesto).
 
-export const BRAND: [number, number, number] = [29, 91, 216]
+/** Color de la empresa. Lo fija newDoc() al empezar cada documento. */
+export let BRAND: Rgb = brandRgb()
 export const TEXT: [number, number, number] = [15, 23, 42]
 export const MUTED: [number, number, number] = [100, 116, 139]
 export const LINE: [number, number, number] = [226, 232, 240]
@@ -22,6 +24,7 @@ export const pct = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2
 
 export async function newDoc(title: string, company: CompanySettings) {
   const { jsPDF } = await import('jspdf')
+  BRAND = brandRgb(company.brandColor)
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   doc.setProperties({ title, author: company.name, creator: 'Bolty' })
   return doc
@@ -32,22 +35,41 @@ export function header(doc: jsPDF, company: CompanySettings, docTitle: string, r
   doc.setFillColor(...BRAND)
   doc.rect(0, 0, PAGE_W, 3, 'F')
   const y = 18
-  doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(...TEXT)
-  doc.text(company.name || 'Mi empresa', M, y)
+  let x = M
+  let logoBottom = 0
+  if (company.logo) {
+    try {
+      const p = doc.getImageProperties(company.logo)
+      const k = Math.min(42 / p.width, 22 / p.height)
+      doc.addImage(company.logo, 'PNG', M, 11, p.width * k, p.height * k)
+      x = M + p.width * k + 5
+      logoBottom = 11 + p.height * k
+    } catch {
+      /* si el logo no se puede leer, el documento sale sin él */
+    }
+  }
+  doc.setFont('helvetica', 'bold').setFontSize(13)
+  const nameW = PAGE_W - M - doc.getTextWidth(docTitle) - 6 - x
+  doc.setFontSize(16).setTextColor(...TEXT)
+  const name = company.name || 'Mi empresa'
+  doc.setFontSize(Math.max(9, Math.min(16, (16 * nameW) / doc.getTextWidth(name))))
+  doc.text(name, x, y)
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED)
   const companyLines = [
     company.taxId && `NIF: ${company.taxId}`,
     company.address,
     [company.phone, company.email].filter(Boolean).join(' · '),
-  ].filter(Boolean) as string[]
-  companyLines.forEach((l, i) => doc.text(l, M, y + 6 + i * 4.5))
+  ]
+    .filter(Boolean)
+    .flatMap((l) => doc.splitTextToSize(l as string, PAGE_W - M - 46 - x) as string[])
+  companyLines.forEach((l, i) => doc.text(l, x, y + 6 + i * 4.5))
 
   doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...BRAND)
   doc.text(docTitle, PAGE_W - M, y, { align: 'right' })
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED)
   rightLines.forEach((l, i) => doc.text(l, PAGE_W - M, y + 6 + i * 4.5, { align: 'right' }))
 
-  const bottom = y + 6 + Math.max(companyLines.length, rightLines.length) * 4.5 + 4
+  const bottom = Math.max(y + 6 + Math.max(companyLines.length, rightLines.length) * 4.5 + 4, logoBottom + 4)
   doc.setDrawColor(...LINE).setLineWidth(0.3).line(M, bottom, PAGE_W - M, bottom)
   return bottom + 7
 }

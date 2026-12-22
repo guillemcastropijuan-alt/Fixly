@@ -1,3 +1,4 @@
+import { numberLabel } from '../format'
 import { applianceRows, clientRows, footer, header, infoBoxes, newDoc, pdfDate, signatureBoxes, textSection, MUTED, M, CONTENT_W } from './common'
 import type { WorkOrderData } from './workOrder'
 
@@ -7,7 +8,7 @@ export const receiptFileName = (reference: string) => `Resguardo-${reference}.pd
 
 export async function buildReceiptPdf({ company, client, appliance, repair }: Omit<WorkOrderData, 'signature'>): Promise<Blob> {
   const doc = await newDoc(`Resguardo de depósito ${repair.reference}`, company)
-  let y = header(doc, company, 'RESGUARDO DE DEPÓSITO', [`Nº ${repair.reference}`, `Fecha: ${pdfDate(new Date().toISOString())}`])
+  let y = header(doc, company, 'RESGUARDO DE DEPÓSITO', [numberLabel(repair.reference), `Fecha: ${pdfDate(new Date().toISOString())}`])
   const appliancePart = applianceRows(appliance)
   if (!appliance.serialNumber) appliancePart.push(['Nº de serie', '—'])
   y = infoBoxes(doc, y, [

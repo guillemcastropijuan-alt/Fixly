@@ -41,7 +41,7 @@ export function ClientsPage() {
                     to={`/clientes/${c.id}`}
                     leading={<span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-bold text-brand">{initials(c.name)}</span>}
                     title={c.name}
-                    detail={`${c.phone} · ${c.city}`}
+                    detail={[c.phone, c.city].filter(Boolean).join(' · ')}
                     right={open ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">{open} abierta{open > 1 ? 's' : ''}</span> : undefined}
                   />
                 )

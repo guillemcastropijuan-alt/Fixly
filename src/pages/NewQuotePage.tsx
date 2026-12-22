@@ -62,7 +62,7 @@ export function NewQuotePage() {
             <button key={c.id} onClick={() => create(c.id)} className="flex w-full flex-col items-start px-4 py-3 text-left active:bg-slate-50">
               <span className="font-medium">{c.name}</span>
               <span className="text-sm text-slate-500">
-                {c.phone} · {c.city}
+                {[c.phone, c.city].filter(Boolean).join(' · ')}
               </span>
             </button>
           ))}

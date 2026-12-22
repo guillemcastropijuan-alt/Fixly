@@ -1,3 +1,4 @@
+import { numberLabel } from '../format'
 import type { Appliance, Client, CompanySettings, Repair } from '../../types'
 import { STATUS_LABEL } from '../status'
 import { M, MUTED, ensureSpace, applianceRows, clientRows, euro, footer, header, infoBoxes, newDoc, pct, pdfDate, signatureBoxes, textSection, totalsBlock } from './common'
@@ -21,7 +22,7 @@ export async function buildWorkOrderPdf({ company, client, appliance, repair, si
   const doc = await newDoc(`Parte de trabajo ${repair.reference}`, company)
 
   let y = header(doc, company, 'PARTE DE TRABAJO', [
-    `Nº ${repair.reference}`,
+    numberLabel(repair.reference),
     `Fecha: ${pdfDate(new Date().toISOString())}`,
     `Entrada: ${pdfDate(repair.createdAt)}`,
   ])

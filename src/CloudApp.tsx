@@ -12,12 +12,19 @@ export function CloudApp({ db, children }: { db: SupabaseClient; children: React
   const [recovering, setRecovering] = useState(false)
 
   useEffect(() => {
-    db.auth.getSession().then(({ data }) => setSession(data.session))
+    // Sin cobertura no se puede renovar la sesión caducada. Mientras siga guardada en
+    // el móvil se deja trabajar con ella; el servidor la comprobará al volver la red.
+    const orStored = (s: Session | null) => s ?? storedSession(db)
+    const wait = setTimeout(() => setSession((cur) => (cur === undefined ? (storedSession(db) ?? undefined) : cur)), navigator.onLine ? 3000 : 0)
+    db.auth.getSession().then(({ data }) => setSession((cur) => data.session ?? cur ?? orStored(null)))
     const { data } = db.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
-      setSession(s)
+      setSession(event === 'SIGNED_OUT' ? null : orStored(s))
     })
-    return () => data.subscription.unsubscribe()
+    return () => {
+      clearTimeout(wait)
+      data.subscription.unsubscribe()
+    }
   }, [db])
 
   if (session === undefined) return <FullScreenMessage loading title="Cargando…" />
@@ -30,6 +37,16 @@ export function CloudApp({ db, children }: { db: SupabaseClient; children: React
       {children}
     </SupabaseDataProvider>
   )
+}
+
+function storedSession(db: SupabaseClient): Session | null {
+  try {
+    const key = (db.auth as unknown as { storageKey: string }).storageKey
+    const s = JSON.parse(localStorage.getItem(key) ?? 'null') as Session | null
+    return s?.user?.id ? s : null
+  } catch {
+    return null
+  }
 }
 
 function NewPassword({ db, onDone }: { db: SupabaseClient; onDone: () => void }) {

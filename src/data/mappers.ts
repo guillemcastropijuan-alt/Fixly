@@ -16,6 +16,8 @@ export const toCompany = (r: Row): CompanySettings => ({
   email: r.email ?? '',
   address: r.address ?? '',
   defaultVat: Number(r.default_vat ?? 21),
+  logo: opt(r.logo),
+  brandColor: opt(r.brand_color),
 })
 
 export const fromCompany = (c: Partial<CompanySettings>): Row => {
@@ -25,6 +27,8 @@ export const fromCompany = (c: Partial<CompanySettings>): Row => {
   if (c.phone !== undefined) row.phone = nul(c.phone)
   if (c.email !== undefined) row.email = nul(c.email)
   if (c.address !== undefined) row.address = nul(c.address)
+  if ('logo' in c) row.logo = c.logo || null
+  if ('brandColor' in c) row.brand_color = c.brandColor || null
   if (c.defaultVat !== undefined) row.default_vat = Number(c.defaultVat) || 0
   return row
 }

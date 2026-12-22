@@ -59,6 +59,10 @@ export interface CompanySettings {
   email: string
   address: string
   defaultVat: number
+  /** PNG reducido, como data URL. */
+  logo?: string
+  /** Color de los documentos, #rrggbb. */
+  brandColor?: string
 }
 
 export type QuoteStatus = 'borrador' | 'enviado' | 'aceptado' | 'rechazado'

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { SIGNATURE_FILE, type Attachment } from '../types'
 import { useData } from '../data/api'
 import type { useAttachments } from '../hooks/useAttachments'
+import { useOnline } from '../hooks/useOnline'
 import { compressImage } from '../lib/image'
 import { Icon } from './Icon'
 import { SignaturePad } from './SignaturePad'
@@ -11,8 +12,9 @@ export function RepairMedia({ repairId, attachments }: { repairId: string; attac
   const { addAttachment, deleteAttachment } = useData()
   const { items, setItems } = attachments
   const photos = (items ?? []).filter((a) => a.fileName !== SIGNATURE_FILE)
-  const signature = (items ?? []).find((a) => a.fileName === SIGNATURE_FILE)
+  const signature = (items ?? []).filter((a) => a.fileName === SIGNATURE_FILE).at(-1)
 
+  const online = useOnline()
   const [uploading, setUploading] = useState(0)
   const [viewing, setViewing] = useState<Attachment | null>(null)
   const [signing, setSigning] = useState(false)
@@ -88,6 +90,7 @@ export function RepairMedia({ repairId, attachments }: { repairId: string; attac
           ) : (
             items !== null && <p className="mb-3 px-1 text-sm text-slate-500">La placa del modelo, la pieza rota, el antes y el después…</p>
           )}
+          {!online && <p className="mb-3 px-1 text-sm text-slate-500">Sin conexión solo se ven las fotos que aún no se han subido.</p>}
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => cameraInput.current?.click()} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-slate-100 font-semibold active:bg-slate-200">
               <Icon name="camera" className="size-5 text-brand" /> Hacer foto

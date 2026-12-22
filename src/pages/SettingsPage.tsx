@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CompanySettings } from '../types'
 import { useData } from '../data/api'
 import { mockCompany } from '../data/mock'
+import { BrandSettings } from '../components/BrandSettings'
 import { Icon } from '../components/Icon'
 import { Button, Card, Field, List, ListRow, PageHeader, Section, TextInput } from '../components/ui'
 
@@ -13,7 +14,9 @@ export function SettingsPage() {
 
   const save = () => {
     const patch: Partial<CompanySettings> = {}
-    for (const k of Object.keys(draft) as (keyof CompanySettings)[]) if (draft[k] !== company[k]) Object.assign(patch, { [k]: draft[k] })
+    // El logo y el color se guardan aparte (BrandSettings)
+    const fields = (Object.keys(draft) as (keyof CompanySettings)[]).filter((k) => k !== 'logo' && k !== 'brandColor')
+    for (const k of fields) if (draft[k] !== company[k]) Object.assign(patch, { [k]: draft[k] })
     if (!Object.keys(patch).length) return
     if (patch.name !== undefined && !patch.name.trim()) {
       setDraft((d) => ({ ...d, name: company.name }))
@@ -69,6 +72,20 @@ export function SettingsPage() {
           </Card>
         </Section>
 
+        <BrandSettings />
+
+        <Section title="Ayuda">
+          <List>
+            <a href={`mailto:nouapps.studio@gmail.com?subject=${encodeURIComponent('Bolty: ayuda o sugerencia')}`} className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-slate-50">
+              <Icon name="mail" className="size-5 shrink-0 text-brand" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Escríbenos</span>
+                <span className="block text-sm text-slate-500">Dudas, fallos o ideas para mejorar</span>
+              </span>
+            </a>
+          </List>
+        </Section>
+
         <Section title="Tus datos">
           <List>
             <ListRow to="/ajustes/importar" leading={<Icon name="upload" className="size-5 shrink-0 text-brand" />} title="Traer datos de otra app" detail="Desde un archivo Excel o CSV" />
@@ -93,7 +110,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.7</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.8</p>
       </div>
     </>
   )

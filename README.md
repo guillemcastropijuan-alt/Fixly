@@ -23,7 +23,9 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Agenda de visitas por día, con cómo llegar, y las de hoy en Inicio.
 - WhatsApp con mensajes ya escritos (visita, de camino, pieza, terminada). Los envía el técnico.
 - Resguardo de depósito en PDF y aviso de garantía de 3 meses desde la entrega.
-- Guardado automático mientras se escribe, con copia en el móvil si no hay cobertura.
+- Guardado automático mientras se escribe.
+- Trabajo sin cobertura: se puede abrir la app, crear clientes, equipos y reparaciones, rellenar la ficha, hacer fotos y firmar. Los cambios quedan en una cola en el móvil (`src/data/outbox.ts`) y se suben en orden al volver la red. Presupuestos, borrados, ajustes e importaciones necesitan conexión.
+- Logo y color propios en los PDF, y botón de ayuda por correo.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
@@ -63,6 +65,7 @@ npm run lint
    - `20261216000000_esquema_inicial.sql`
    - `20261222000000_presupuestos.sql`
    - `20261222200000_agenda_y_garantia.sql`
+   - `20261222230000_logo_y_color.sql`
 3. Copia `.env.example` como `.env.local` y rellena:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)

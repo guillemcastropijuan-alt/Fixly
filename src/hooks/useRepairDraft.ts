@@ -15,8 +15,8 @@ export type SaveState = 'saved' | 'saving' | 'pending'
 
 /**
  * Ficha de reparación con guardado automático: al dejar de escribir, al salir de
- * un campo, al cambiar de app y al recuperar la conexión. Mientras no esté en el
- * servidor, queda una copia en el móvil.
+ * un campo y al cambiar de app. Hasta que el cambio no está guardado (o en la cola
+ * de subida), queda una copia por si se cierra la app a medias.
  */
 export function useRepairDraft(repair: Repair) {
   const { updateRepair } = useData()
@@ -38,10 +38,6 @@ export function useRepairDraft(repair: Repair) {
       return
     }
     keepUnsaved(r.id, patch)
-    if (!navigator.onLine) {
-      setState('pending')
-      return
-    }
     busy.current = true
     setState('saving')
     try {
@@ -79,5 +75,8 @@ export function useRepairDraft(repair: Repair) {
   }, [save])
 
   const set = <K extends keyof Repair>(key: K, value: Repair[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  return { draft, set, save, state }
+  // Lo que no se edita aquí (número, estado, visita) sale siempre de la reparación actual
+  const current: Repair = { ...repair }
+  for (const k of EDITABLE) Object.assign(current, { [k]: draft[k] })
+  return { draft: current, set, save, state }
 }

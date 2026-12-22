@@ -26,3 +26,7 @@ export function matches(query: string, ...fields: (string | undefined)[]) {
 export function uid() {
   return crypto.randomUUID()
 }
+
+/** Lo que se ve mientras una reparación creada sin conexión no tiene su número. */
+export const NO_REFERENCE = 'Sin número'
+export const numberLabel = (reference: string) => (reference === NO_REFERENCE ? 'Nº pendiente' : `Nº ${reference}`)

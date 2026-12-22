@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Attachment } from '../types'
 import { useData } from '../data/api'
+import { useOnline } from './useOnline'
 
 /** Carga las fotos y la firma de una reparación. */
 export function useAttachments(repairId: string) {
@@ -11,7 +12,8 @@ export function useAttachments(repairId: string) {
       .then(setItems)
       .catch(() => setItems([]))
   }, [listAttachments, repairId])
-  useEffect(reload, [reload])
+  const online = useOnline()
+  useEffect(reload, [reload, online])
   return { items, setItems, reload }
 }
 

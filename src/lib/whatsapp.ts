@@ -1,3 +1,4 @@
+import { NO_REFERENCE } from './format'
 import type { Appliance, Repair } from '../types'
 
 /** Número para wa.me. Los españoles de 9 cifras llevan el 34 delante. */
@@ -22,7 +23,7 @@ export function repairMessages(clientName: string, company: string, a: Appliance
     ...(visit && visit > new Date() ? [{ label: 'Confirmar la visita', text: `${hi} Le confirmo la visita del ${day} a las ${time} por la reparación de su ${item}. Si no le va bien, dígamelo y buscamos otra hora.` }] : []),
     { label: 'Voy de camino', text: `${hi} Voy de camino a su domicilio por la reparación de su ${item}.` },
     { label: 'Esperando la pieza', text: `${hi} Estamos esperando la pieza para la reparación de su ${item}. Le aviso en cuanto llegue.` },
-    { label: 'Reparación terminada', text: `${hi} La reparación de su ${item} (${r.reference}) ya está terminada. ¿Cuándo le va bien que se lo entreguemos?` },
+    { label: 'Reparación terminada', text: `${hi} La reparación de su ${item}${r.reference === NO_REFERENCE ? '' : ` (${r.reference})`} ya está terminada. ¿Cuándo le va bien que se lo entreguemos?` },
     { label: 'Mensaje en blanco', text: `${hi} ` },
   ]
 }
