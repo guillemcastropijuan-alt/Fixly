@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from '../lib/format'
 import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
 import { Card, EmptyState, Field, PageHeader, Section, TextArea, TextInput } from '../components/ui'
+import { WorkOrderButton } from '../components/WorkOrderButton'
 
 export function RepairDetailPage() {
   const { id } = useParams()
@@ -26,7 +27,7 @@ export function RepairDetailPage() {
 }
 
 function RepairDetail({ repair }: { repair: Repair }) {
-  const { updateRepair, setRepairStatus } = useData()
+  const { updateRepair, setRepairStatus, company } = useData()
   const { client, appliance } = useLookup()
   const c = client(repair.clientId)
   const a = appliance(repair.applianceId)
@@ -40,6 +41,8 @@ function RepairDetail({ repair }: { repair: Repair }) {
     if (Object.keys(patch).length) updateRepair(repair.id, patch).catch(() => {})
   }
   const total = (Number(draft.laborCost) || 0) + (Number(draft.partsCost) || 0)
+  const vatRate = company.defaultVat ?? 21
+  const totalWithVat = Math.round(total * (1 + vatRate / 100) * 100) / 100
 
   return (
     <>
@@ -99,12 +102,24 @@ function RepairDetail({ repair }: { repair: Repair }) {
                 <TextInput type="number" inputMode="decimal" min={0} step="0.01" value={draft.partsCost} onChange={(e) => set('partsCost', Number(e.target.value))} onBlur={save} />
               </Field>
             </div>
-            <div className="mt-4 flex items-baseline justify-between border-t border-slate-100 pt-3">
-              <span className="font-medium text-slate-600">Total</span>
-              <span className="text-2xl font-bold tabular-nums">{formatMoney(total)}</span>
+            <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
+              <div className="flex items-baseline justify-between text-sm text-slate-500">
+                <span>Sin IVA</span>
+                <span className="tabular-nums">{formatMoney(total)}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="font-medium text-slate-600">Total con IVA ({vatRate} %)</span>
+                <span className="text-2xl font-bold tabular-nums">{formatMoney(totalWithVat)}</span>
+              </div>
             </div>
           </Card>
         </Section>
+
+        {c && a && (
+          <div className="mt-6">
+            <WorkOrderButton company={company} client={c} appliance={a} repair={{ ...repair, ...draft, status: repair.status }} beforeGenerate={save} />
+          </div>
+        )}
 
         <Section title="Notas internas">
           <Card className="p-4">
