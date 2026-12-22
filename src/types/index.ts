@@ -56,3 +56,27 @@ export interface CompanySettings {
   address: string
   defaultVat: number
 }
+
+export type QuoteStatus = 'borrador' | 'enviado' | 'aceptado' | 'rechazado'
+export type QuoteItemKind = 'mano_obra' | 'pieza' | 'otro'
+
+export interface QuoteItem {
+  id: string
+  kind: QuoteItemKind
+  concept: string
+  quantity: number
+  unitPrice: number
+}
+
+export interface Quote {
+  id: string
+  reference: string
+  clientId: string
+  repairId?: string
+  description: string
+  vatRate: number
+  status: QuoteStatus
+  issuedOn: string // AAAA-MM-DD
+  items: QuoteItem[]
+  createdAt: string
+}

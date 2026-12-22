@@ -1,4 +1,4 @@
-import type { Appliance, Client, CompanySettings, Repair } from '../types'
+import type { Appliance, Client, CompanySettings, Quote, Repair } from '../types'
 
 // Datos de prueba para navegar por la app sin Supabase.
 // Las fechas son relativas a hoy para que el inicio parezca siempre "vivo".
@@ -59,4 +59,32 @@ export const mockRepairs: Repair[] = [
   { id: 'r9', reference: ref(9), clientId: 'c7', applianceId: 'a9', createdAt: daysAgo(2), problem: 'Una zona no enciende y salta el diferencial a veces.', laborCost: 0, partsCost: 0, status: 'pendiente', internalNotes: 'Cliente disponible por la tarde.' },
   { id: 'r10', reference: ref(10), clientId: 'c3', applianceId: 'a11', createdAt: daysAgo(1), problem: 'Hace chispas al calentar.', laborCost: 0, partsCost: 0, status: 'pendiente' },
   { id: 'r11', reference: ref(11), clientId: 'c8', applianceId: 'a10', createdAt: daysAgo(0, 9), problem: 'Hace mucho ruido y se forma hielo detrás.', laborCost: 0, partsCost: 0, status: 'pendiente' },
+]
+
+const qref = (n: number) => `P-${year}-${String(n).padStart(4, '0')}`
+const day = (d: number) => daysAgo(d).slice(0, 10)
+
+export const mockQuotes: Quote[] = [
+  {
+    id: 'q1', reference: qref(1), clientId: 'c3', repairId: 'r6', createdAt: daysAgo(7), issuedOn: day(7), vatRate: 21, status: 'aceptado',
+    description: 'Sustitución de la resistencia superior (grill) del horno.',
+    items: [
+      { id: 'q1i1', kind: 'pieza', concept: 'Resistencia grill Teka 2000 W', quantity: 1, unitPrice: 41 },
+      { id: 'q1i2', kind: 'mano_obra', concept: 'Mano de obra', quantity: 1, unitPrice: 50 },
+    ],
+  },
+  {
+    id: 'q2', reference: qref(2), clientId: 'c6', repairId: 'r7', createdAt: daysAgo(4), issuedOn: day(4), vatRate: 21, status: 'enviado',
+    description: 'Cambio de la goma de la puerta (fuelle) de la lavadora.',
+    items: [
+      { id: 'q2i1', kind: 'pieza', concept: 'Fuelle puerta Samsung DC64-02888A', quantity: 1, unitPrice: 38.5 },
+      { id: 'q2i2', kind: 'mano_obra', concept: 'Mano de obra', quantity: 1.5, unitPrice: 40 },
+      { id: 'q2i3', kind: 'otro', concept: 'Desplazamiento', quantity: 1, unitPrice: 15 },
+    ],
+  },
+  {
+    id: 'q3', reference: qref(3), clientId: 'c4', repairId: 'r8', createdAt: daysAgo(1), issuedOn: day(1), vatRate: 21, status: 'borrador',
+    description: 'Revisión del grupo 2 y cambio de juntas.',
+    items: [{ id: 'q3i1', kind: 'mano_obra', concept: 'Revisión y ajuste', quantity: 1, unitPrice: 60 }],
+  },
 ]

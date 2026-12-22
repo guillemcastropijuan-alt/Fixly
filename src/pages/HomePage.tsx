@@ -13,7 +13,9 @@ function greeting() {
 }
 
 export function HomePage() {
-  const { repairs, company } = useData()
+  const { repairs, company, quotes } = useData()
+  const awaiting = quotes.filter((q) => q.status === 'enviado').length
+  const drafts = quotes.filter((q) => q.status === 'borrador').length
 
   const pending = repairs.filter((r) => r.status === 'pendiente').length
   const inProgress = repairs.filter((r) => IN_PROGRESS.includes(r.status)).length
@@ -46,6 +48,20 @@ export function HomePage() {
         <LinkButton to="/reparaciones/nueva" icon="plus" className="mt-4 h-14 w-full text-lg">
           Nueva reparación
         </LinkButton>
+
+        <Link to="/presupuestos" className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200/80 active:bg-slate-50">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">
+            <Icon name="file" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Presupuestos</span>
+            <span className="block truncate text-sm text-slate-500">
+              {awaiting ? `${awaiting} esperando respuesta` : 'Ninguno esperando respuesta'}
+              {drafts ? ` · ${drafts} en borrador` : ''}
+            </span>
+          </span>
+          <Icon name="chevronRight" className="size-5 text-slate-300" />
+        </Link>
 
         <Section
           title="Últimas reparaciones"

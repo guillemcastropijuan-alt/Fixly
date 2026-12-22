@@ -4,7 +4,7 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 
 **Stack:** React + TypeScript + Vite · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage) · Cloudflare Pages.
 
-## Estado actual (fase 3)
+## Estado actual (fase 4)
 
 - Navegación móvil con barra inferior (y barra lateral en tablet/ordenador).
 - Inicio con resumen (pendientes, en curso, finalizadas), últimas reparaciones y acceso rápido a «Nueva reparación».
@@ -14,6 +14,7 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Nueva reparación en 3 pasos en una sola pantalla (cliente → equipo → problema), creando cliente o equipo sobre la marcha.
 - Ajustes: datos de la empresa e IVA por defecto.
 - Parte de trabajo en PDF desde cada reparación (datos de la empresa, cliente, equipo, trabajo, importes con IVA y casillas de firma), para compartir por WhatsApp o correo, ver o descargar.
+- Presupuestos: conceptos (mano de obra, pieza u otro), IVA editable, estados (borrador, enviado, aceptado, rechazado), PDF para compartir y, al aceptarlo, los importes pasan a la reparación.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
@@ -22,8 +23,7 @@ Sin Supabase configurado, la app arranca en **modo demo** con datos de prueba gu
 
 ### Próximas fases
 
-1. Presupuestos con conceptos, IVA y PDF.
-2. Fotos y documentos adjuntos en las reparaciones.
+1. Fotos y documentos adjuntos en las reparaciones.
 
 ## Requisitos
 
@@ -49,7 +49,9 @@ npm run lint
 ## Configurar Supabase
 
 1. Crea un proyecto gratuito en https://supabase.com.
-2. En **SQL Editor**, pega y ejecuta `supabase/migrations/20261216000000_esquema_inicial.sql`.
+2. En **SQL Editor**, pega y ejecuta los archivos de `supabase/migrations/` **en orden** (cada uno una vez):
+   - `20261216000000_esquema_inicial.sql`
+   - `20261222000000_presupuestos.sql`
 3. Copia `.env.example` como `.env.local` y rellena:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)

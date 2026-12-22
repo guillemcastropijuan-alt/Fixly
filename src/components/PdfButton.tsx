@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import type { Appliance, Client, CompanySettings, Repair } from '../types'
-import { buildWorkOrderPdf, workOrderFileName } from '../lib/pdf/workOrder'
 import { Icon } from './Icon'
 import { Sheet } from './ui'
 
-/** Botón «Parte de trabajo»: genera el PDF y deja compartirlo o descargarlo. */
-export function WorkOrderButton({ company, client, appliance, repair, beforeGenerate }: {
-  company: CompanySettings
-  client: Client
-  appliance: Appliance
-  repair: Repair
+/** Botón que genera un PDF y deja compartirlo, verlo o descargarlo. */
+export function PdfButton({ label, title, fileName, build, beforeGenerate }: {
+  label: string
+  title: string
+  fileName: string
+  build: () => Promise<Blob>
   beforeGenerate?: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -24,8 +22,8 @@ export function WorkOrderButton({ company, client, appliance, repair, beforeGene
     setError('')
     setFile(null)
     try {
-      const blob = await buildWorkOrderPdf({ company, client, appliance, repair })
-      setFile(new File([blob], workOrderFileName(repair), { type: 'application/pdf' }))
+      const blob = await build()
+      setFile(new File([blob], fileName, { type: 'application/pdf' }))
     } catch {
       setError('No se ha podido crear el PDF. Inténtalo de nuevo.')
     } finally {
@@ -38,7 +36,7 @@ export function WorkOrderButton({ company, client, appliance, repair, beforeGene
   async function share() {
     if (!file) return
     try {
-      await navigator.share({ files: [file], title: `Parte de trabajo ${repair.reference}` })
+      await navigator.share({ files: [file], title })
       setOpen(false)
     } catch (e) {
       // Si la persona cierra el menú de compartir no es un error
@@ -72,10 +70,10 @@ export function WorkOrderButton({ company, client, appliance, repair, beforeGene
         className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white font-semibold text-slate-900 ring-1 ring-slate-200 active:bg-slate-50"
       >
         <Icon name="file" className="size-5 text-brand" />
-        Parte de trabajo (PDF)
+        {label}
       </button>
 
-      <Sheet open={open} title="Parte de trabajo" onClose={() => setOpen(false)}>
+      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
         <div className="space-y-2 px-5 pb-2">
           {busy && <p className="py-6 text-center text-slate-500">Preparando el PDF…</p>}
           {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

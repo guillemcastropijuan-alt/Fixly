@@ -1,5 +1,5 @@
-import type { Appliance, Client, CompanySettings, Repair, RepairStatus } from '../types'
-import type { NewAppliance, NewClient, RepairPatch } from './api'
+import type { Appliance, Client, CompanySettings, Quote, QuoteItem, QuoteItemKind, QuoteStatus, Repair, RepairStatus } from '../types'
+import type { NewAppliance, NewClient, QuotePatch, RepairPatch } from './api'
 
 // Conversión entre las filas de la base de datos (snake_case) y los tipos de la app.
 
@@ -105,3 +105,42 @@ export const fromRepairPatch = (p: RepairPatch): Row => {
   if (p.internalNotes !== undefined) row.internal_notes = nul(p.internalNotes)
   return row
 }
+
+export const toQuoteItem = (r: Row): QuoteItem => ({
+  id: r.id,
+  kind: (r.kind ?? 'otro') as QuoteItemKind,
+  concept: r.concept ?? '',
+  quantity: Number(r.quantity ?? 1),
+  unitPrice: Number(r.unit_price ?? 0),
+})
+
+export const toQuote = (r: Row): Quote => ({
+  id: r.id,
+  reference: r.reference,
+  clientId: r.client_id,
+  repairId: opt(r.repair_id),
+  description: r.description ?? '',
+  vatRate: Number(r.vat_rate ?? 21),
+  status: r.status as QuoteStatus,
+  issuedOn: r.issued_on,
+  createdAt: r.created_at,
+  items: ((r.quote_items ?? []) as Row[]).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(toQuoteItem),
+})
+
+export const fromQuotePatch = (p: QuotePatch): Row => {
+  const row: Row = {}
+  if (p.repairId !== undefined) row.repair_id = p.repairId || null
+  if (p.description !== undefined) row.description = p.description
+  if (p.vatRate !== undefined) row.vat_rate = Math.min(100, Math.max(0, Number(p.vatRate) || 0))
+  if (p.status !== undefined) row.status = p.status
+  if (p.issuedOn !== undefined) row.issued_on = p.issuedOn
+  return row
+}
+
+export const fromQuoteItems = (items: QuoteItem[]) =>
+  items.map((i) => ({
+    kind: i.kind,
+    concept: i.concept.trim() || 'Concepto',
+    quantity: Number(i.quantity) > 0 ? Number(i.quantity) : 1,
+    unit_price: Number(i.unitPrice) || 0,
+  }))

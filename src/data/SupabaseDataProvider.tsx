@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import type { Appliance, Client, CompanySettings, Repair, RepairStatus } from '../types'
-import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewRepair, type RepairPatch } from './api'
-import { fromAppliance, fromClient, fromCompany, fromRepairPatch, toAppliance, toClient, toCompany, toRepair } from './mappers'
+import type { Appliance, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
+import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
+import { fromAppliance, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
 import { Toast } from '../components/Toast'
@@ -16,6 +16,7 @@ interface Loaded {
   clients: Client[]
   appliances: Appliance[]
   repairs: Repair[]
+  quotes: Quote[]
 }
 
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
@@ -31,13 +32,14 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
   if (!members?.length) return { kind: 'no-company' }
   const companyId = members[0].company_id as string
 
-  const [company, clients, appliances, repairs] = await Promise.all([
+  const [company, clients, appliances, repairs, quotes] = await Promise.all([
     db.from('companies').select('*').eq('id', companyId).single(),
     db.from('clients').select('*').eq('company_id', companyId).order('name'),
     db.from('appliances').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
     db.from('repairs').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
+    db.from('quotes').select('*, quote_items(*)').eq('company_id', companyId).order('created_at', { ascending: false }),
   ])
-  for (const r of [company, clients, appliances, repairs]) if (r.error) throw r.error
+  for (const r of [company, clients, appliances, repairs, quotes]) if (r.error) throw r.error
 
   return {
     kind: 'ready',
@@ -47,6 +49,7 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
       clients: clients.data!.map(toClient),
       appliances: appliances.data!.map(toAppliance),
       repairs: repairs.data!.map(toRepair),
+      quotes: quotes.data!.map(toQuote),
     },
   }
 }
@@ -166,6 +169,67 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     [db, companyId, patchData, fail],
   )
 
+  const addQuote = useCallback(
+    async (input: NewQuote) => {
+      // El número (P-AAAA-0001) lo asigna la base de datos.
+      const { data: row, error } = await db
+        .from('quotes')
+        .insert({
+          company_id: companyId,
+          client_id: input.clientId,
+          repair_id: input.repairId ?? null,
+          description: input.description ?? '',
+          vat_rate: input.vatRate ?? data?.company.defaultVat ?? 21,
+        })
+        .select('*, quote_items(*)')
+        .single()
+      if (error) return fail(error)
+      let quote = toQuote(row)
+      if (input.items?.length) {
+        const { error: iErr } = await db.rpc('save_quote_items', { p_quote_id: quote.id, p_items: fromQuoteItems(input.items) })
+        if (iErr) return fail(iErr)
+        quote = { ...quote, items: input.items }
+      }
+      patchData((d) => ({ ...d, quotes: [quote, ...d.quotes] }))
+      return quote
+    },
+    [db, companyId, data?.company.defaultVat, patchData, fail],
+  )
+
+  const updateQuote = useCallback(
+    async (id: string, patch: QuotePatch) => {
+      let previous: Quote | undefined
+      patchData((d) => ({
+        ...d,
+        quotes: d.quotes.map((q) => {
+          if (q.id !== id) return q
+          previous = q
+          return { ...q, ...patch }
+        }),
+      }))
+      const row = fromQuotePatch(patch)
+      const results = await Promise.all([
+        Object.keys(row).length ? db.from('quotes').update(row).eq('id', id) : Promise.resolve({ error: null }),
+        patch.items ? db.rpc('save_quote_items', { p_quote_id: id, p_items: fromQuoteItems(patch.items) }) : Promise.resolve({ error: null }),
+      ])
+      const error = results.find((r) => r.error)?.error
+      if (error) {
+        if (previous) patchData((d) => ({ ...d, quotes: d.quotes.map((q) => (q.id === id ? previous! : q)) }))
+        fail(error)
+      }
+    },
+    [db, patchData, fail],
+  )
+
+  const deleteQuote = useCallback(
+    async (id: string) => {
+      const { error } = await db.from('quotes').delete().eq('id', id)
+      if (error) return fail(error)
+      patchData((d) => ({ ...d, quotes: d.quotes.filter((q) => q.id !== id) }))
+    },
+    [db, patchData, fail],
+  )
+
   const signOut = useCallback(async () => {
     await db.auth.signOut()
   }, [db])
@@ -178,16 +242,20 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         clients: data.clients,
         appliances: data.appliances,
         repairs: data.repairs,
+        quotes: data.quotes,
         addClient,
         addAppliance,
         addRepair,
         updateRepair,
         setRepairStatus,
         updateCompany,
+        addQuote,
+        updateQuote,
+        deleteQuote,
         userEmail: session.user.email,
         signOut,
       },
-    [data, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, session.user.email, signOut],
+    [data, addClient, addAppliance, addRepair, updateRepair, setRepairStatus, updateCompany, addQuote, updateQuote, deleteQuote, session.user.email, signOut],
   )
 
   if (phase.kind === 'loading') return <FullScreenMessage loading title="Cargando…" />

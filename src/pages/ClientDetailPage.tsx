@@ -2,11 +2,12 @@ import { Link, useParams } from 'react-router-dom'
 import { useData } from '../data/api'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
+import { QuoteRow } from '../components/QuoteRow'
 import { Card, EmptyState, InfoRow, LinkButton, List, ListRow, PageHeader, Section } from '../components/ui'
 
 export function ClientDetailPage() {
   const { id } = useParams()
-  const { clients, appliances, repairs } = useData()
+  const { clients, appliances, repairs, quotes } = useData()
   const client = clients.find((c) => c.id === id)
 
   if (!client) {
@@ -19,6 +20,7 @@ export function ClientDetailPage() {
   }
 
   const own = appliances.filter((a) => a.clientId === client.id)
+  const clientQuotes = client ? quotes.filter((q) => q.clientId === client.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : []
   const history = repairs.filter((r) => r.clientId === client.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const tel = client.phone.replace(/\s/g, '')
   const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${client.address}, ${client.postalCode} ${client.city}`)}`
@@ -72,6 +74,18 @@ export function ClientDetailPage() {
             </List>
           ) : (
             <Card><EmptyState icon="wrench" title="Todavía no hay reparaciones" /></Card>
+          )}
+        </Section>
+
+        <Section title={`Presupuestos (${clientQuotes.length})`} action={<Link to={`/presupuestos/nuevo?cliente=${client.id}`} className="text-sm font-medium text-brand">Crear</Link>}>
+          {clientQuotes.length ? (
+            <List>
+              {clientQuotes.map((q) => (
+                <QuoteRow key={q.id} quote={q} showClient={false} />
+              ))}
+            </List>
+          ) : (
+            <Card><EmptyState icon="file" title="Sin presupuestos" /></Card>
           )}
         </Section>
       </div>

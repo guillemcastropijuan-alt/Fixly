@@ -15,6 +15,9 @@ import { RepairsPage } from './pages/RepairsPage'
 import { RepairDetailPage } from './pages/RepairDetailPage'
 import { NewRepairPage } from './pages/NewRepairPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { QuotesPage } from './pages/QuotesPage'
+import { NewQuotePage } from './pages/NewQuotePage'
+import { QuoteDetailPage } from './pages/QuoteDetailPage'
 import { EmptyState, PageHeader } from './components/ui'
 
 // Con credenciales de Supabase → datos reales con inicio de sesión.
@@ -39,6 +42,9 @@ export default function App() {
             <Route path="reparaciones" element={<RepairsPage />} />
             <Route path="reparaciones/nueva" element={<NewRepairPage />} />
             <Route path="reparaciones/:id" element={<RepairDetailPage />} />
+            <Route path="presupuestos" element={<QuotesPage />} />
+            <Route path="presupuestos/nuevo" element={<NewQuotePage />} />
+            <Route path="presupuestos/:id" element={<QuoteDetailPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
             <Route
               path="*"

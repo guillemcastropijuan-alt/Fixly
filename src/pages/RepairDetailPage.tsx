@@ -7,8 +7,10 @@ const EDITABLE = ['problem', 'diagnosis', 'workDone', 'parts', 'laborCost', 'par
 import { formatDate, formatMoney } from '../lib/format'
 import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
-import { Card, EmptyState, Field, PageHeader, Section, TextArea, TextInput } from '../components/ui'
-import { WorkOrderButton } from '../components/WorkOrderButton'
+import { Card, EmptyState, Field, List, PageHeader, Section, TextArea, TextInput } from '../components/ui'
+import { QuoteRow } from '../components/QuoteRow'
+import { PdfButton } from '../components/PdfButton'
+import { buildWorkOrderPdf, workOrderFileName } from '../lib/pdf/workOrder'
 
 export function RepairDetailPage() {
   const { id } = useParams()
@@ -27,7 +29,8 @@ export function RepairDetailPage() {
 }
 
 function RepairDetail({ repair }: { repair: Repair }) {
-  const { updateRepair, setRepairStatus, company } = useData()
+  const { updateRepair, setRepairStatus, company, quotes } = useData()
+  const repairQuotes = quotes.filter((q) => q.repairId === repair.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))
   const { client, appliance } = useLookup()
   const c = client(repair.clientId)
   const a = appliance(repair.applianceId)
@@ -117,9 +120,29 @@ function RepairDetail({ repair }: { repair: Repair }) {
 
         {c && a && (
           <div className="mt-6">
-            <WorkOrderButton company={company} client={c} appliance={a} repair={{ ...repair, ...draft, status: repair.status }} beforeGenerate={save} />
+            <PdfButton
+              label="Parte de trabajo (PDF)"
+              title={`Parte de trabajo ${repair.reference}`}
+              fileName={workOrderFileName(repair)}
+              build={() => buildWorkOrderPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft, status: repair.status } })}
+              beforeGenerate={save}
+            />
           </div>
         )}
+
+        <Section title={`Presupuestos (${repairQuotes.length})`} action={<Link to={`/presupuestos/nuevo?reparacion=${repair.id}`} className="text-sm font-medium text-brand">Crear</Link>}>
+          {repairQuotes.length ? (
+            <List>
+              {repairQuotes.map((q) => (
+                <QuoteRow key={q.id} quote={q} showClient={false} />
+              ))}
+            </List>
+          ) : (
+            <Link to={`/presupuestos/nuevo?reparacion=${repair.id}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white font-semibold text-brand ring-1 ring-slate-200 active:bg-blue-50">
+              <Icon name="plus" className="size-5" /> Crear presupuesto
+            </Link>
+          )}
+        </Section>
 
         <Section title="Notas internas">
           <Card className="p-4">
