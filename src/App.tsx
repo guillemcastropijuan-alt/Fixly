@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { DemoDataProvider } from './data/DemoDataProvider'
 import { CloudApp } from './CloudApp'
+import { isExample } from './lib/example'
 import { supabase } from './lib/supabase'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
@@ -28,7 +29,7 @@ import { EmptyState, PageHeader } from './components/ui'
 // Con credenciales de Supabase → datos reales con inicio de sesión.
 // Sin credenciales → modo demo con datos de prueba.
 function DataRoot({ children }: { children: ReactNode }) {
-  return supabase ? <CloudApp db={supabase}>{children}</CloudApp> : <DemoDataProvider>{children}</DemoDataProvider>
+  return supabase && !isExample ? <CloudApp db={supabase}>{children}</CloudApp> : <DemoDataProvider>{children}</DemoDataProvider>
 }
 
 export default function App() {

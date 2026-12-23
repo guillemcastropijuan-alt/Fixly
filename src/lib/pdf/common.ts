@@ -174,6 +174,25 @@ export function signatureBoxes(doc: jsPDF, y: number, labels: string[], images: 
   return y + h + 6
 }
 
+/** Fotos en páginas aparte, seis por página. */
+export function photoPages(doc: jsPDF, photos: { data: string; width: number; height: number }[]) {
+  const gap = 6
+  const w = (CONTENT_W - gap) / 2
+  const h = 78
+  photos.forEach((p, i) => {
+    const pos = i % 6
+    if (pos === 0) {
+      doc.addPage()
+      doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...BRAND)
+      doc.text('FOTOS', M, M + 2)
+    }
+    const k = Math.min(w / p.width, h / p.height)
+    const x = M + (pos % 2) * (w + gap) + (w - p.width * k) / 2
+    const y = M + 7 + Math.floor(pos / 2) * (h + gap) + (h - p.height * k) / 2
+    doc.addImage(p.data, 'JPEG', x, y, p.width * k, p.height * k)
+  })
+}
+
 /** Pie con nombre y número de página en todas las páginas. */
 export function footer(doc: jsPDF, text: string) {
   const pages = doc.getNumberOfPages()

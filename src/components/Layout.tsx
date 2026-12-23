@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { ExampleBanner } from './ExampleBanner'
 import { SyncBanner } from './SyncBanner'
 import { Icon, type IconName } from './Icon'
 
@@ -48,6 +49,7 @@ export function Layout() {
       </aside>
 
       <main className="mx-auto w-full max-w-3xl pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+        <ExampleBanner />
         <SyncBanner />
         <Outlet />
       </main>

@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useData } from '../data/api'
+import { stopIfExample } from '../data/mock'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
 import { QuoteRow } from '../components/QuoteRow'
@@ -30,7 +31,7 @@ export function ClientDetailPage() {
       <PageHeader title={client.name} back action={<HeaderLink to={`/clientes/${client.id}/editar`} icon="edit" label="Editar cliente" />} />
       <div className="px-4 md:px-0">
         <div className="grid grid-cols-2 gap-2.5">
-          <a href={`tel:${tel}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white active:bg-emerald-700">
+          <a href={`tel:${tel}`} onClick={(e) => stopIfExample(client.id, e)} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white active:bg-emerald-700">
             <Icon name="phone" /> Llamar
           </a>
           <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white font-semibold ring-1 ring-slate-200 active:bg-slate-50">

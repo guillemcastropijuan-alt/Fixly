@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Repair } from '../types'
 import { useData, useLookup } from '../data/api'
+import { stopIfExample } from '../data/mock'
 import { useRepairDraft } from '../hooks/useRepairDraft'
 import { activeWarranty, warrantyEnd } from '../lib/warranty'
 import { buildReceiptPdf, receiptFileName } from '../lib/pdf/receipt'
@@ -17,6 +18,7 @@ import { useAttachments } from '../hooks/useAttachments'
 import { blobToDataUrl } from '../lib/image'
 import { SIGNATURE_FILE } from '../types'
 import { PdfButton } from '../components/PdfButton'
+import { loadPdfPhotos } from '../lib/pdf/photos'
 import { buildWorkOrderPdf, workOrderFileName } from '../lib/pdf/workOrder'
 
 export function RepairDetailPage() {
@@ -40,6 +42,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
   const navigate = useNavigate()
   const attachments = useAttachments(repair.id)
   const signature = attachments.items?.filter((x) => x.fileName === SIGNATURE_FILE).at(-1)
+  const photos = (attachments.items ?? []).filter((x) => x.fileName !== SIGNATURE_FILE && x.mimeType !== 'application/pdf')
   const repairQuotes = quotes.filter((q) => q.repairId === repair.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))
   const { client, appliance } = useLookup()
   const c = client(repair.clientId)
@@ -66,7 +69,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
                 <div className="truncate font-medium">{c.name}</div>
                 <div className="truncate text-sm text-slate-500">{[c.address, c.city].filter(Boolean).join(', ')}</div>
               </Link>
-              <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 active:bg-emerald-100" aria-label={`Llamar a ${c.name}`}>
+              <a href={`tel:${c.phone.replace(/\s/g, '')}`} onClick={(e) => stopIfExample(c.id, e)} className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 active:bg-emerald-100" aria-label={`Llamar a ${c.name}`}>
                 <Icon name="phone" />
               </a>
               <WhatsAppButton client={c} appliance={a} repair={repair} />
@@ -152,10 +155,11 @@ function RepairDetail({ repair }: { repair: Repair }) {
               label="Parte de trabajo (PDF)"
               title={`Parte de trabajo ${repair.reference}`}
               fileName={workOrderFileName(repair)}
-              build={async () => {
+              photos={photos.length}
+              build={async (withPhotos) => {
                 let sig: string | undefined
                 if (signature) sig = await fetch(signature.url).then((r) => r.blob()).then(blobToDataUrl).catch(() => undefined)
-                return buildWorkOrderPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft, status: repair.status }, signature: sig })
+                return buildWorkOrderPdf({ company, client: c, appliance: a, repair: { ...repair, ...draft, status: repair.status }, signature: sig, photos: withPhotos ? await loadPdfPhotos(photos) : [] })
               }}
               beforeGenerate={save}
             />

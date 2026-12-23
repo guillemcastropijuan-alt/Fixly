@@ -30,6 +30,7 @@ interface Loaded {
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
 
 const PAGE = 1000
+const NO_REPAIRS: Repair[] = []
 
 /** Supabase devuelve como mucho 1000 filas por consulta: se piden por páginas hasta tenerlas todas. */
 async function allRows(db: SupabaseClient, table: string, companyId: string, order: { column: string; ascending: boolean }, select = '*') {
@@ -148,6 +149,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
 
   const data = phase.kind === 'ready' ? phase.data : null
   const companyId = data?.companyId ?? ''
+  const repairs = data?.repairs ?? NO_REPAIRS
 
   const patchData = useCallback((fn: (d: Loaded) => Loaded) => {
     setPhase((p) => (p.kind === 'ready' ? { kind: 'ready', data: fn(p.data) } : p))
@@ -217,6 +219,24 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     fail(new Error('network'))
   }, [flush, userId, fail])
 
+  /**
+   * Las filas de fotos se borran en cascada, pero los archivos no: se apuntan antes
+   * y se quitan después. Si eso falla solo queda un archivo suelto, sin dueño visible.
+   */
+  const withFiles = useCallback(
+    async (repairIds: string[], remove: () => Promise<void>) => {
+      const paths: string[] = []
+      for (let i = 0; i < repairIds.length; i += 100) {
+        const { data: rows, error } = await db.from('repair_attachments').select('storage_path').in('repair_id', repairIds.slice(i, i + 100))
+        if (error) return fail(error)
+        paths.push(...rows.map((r) => r.storage_path as string))
+      }
+      await remove()
+      for (let i = 0; i < paths.length; i += 100) await db.storage.from('attachments').remove(paths.slice(i, i + 100)).catch(() => {})
+    },
+    [db, fail],
+  )
+
   const addClient = useCallback(
     async (input: NewClient) => {
       const client: Client = { ...input, id: uid(), createdAt: new Date().toISOString() }
@@ -242,8 +262,10 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     async (id: string) => {
       await needsNetwork()
       // La base de datos borra en cascada sus equipos, reparaciones y presupuestos
-      const { error } = await db.from('clients').delete().eq('id', id)
-      if (error) return fail(error)
+      await withFiles(repairs.filter((r) => r.clientId === id).map((r) => r.id), async () => {
+        const { error } = await db.from('clients').delete().eq('id', id)
+        if (error) fail(error)
+      })
       patchData((d) => ({
         ...d,
         clients: d.clients.filter((c) => c.id !== id),
@@ -252,7 +274,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         quotes: d.quotes.filter((q) => q.clientId !== id),
       }))
     },
-    [needsNetwork, db, patchData, fail],
+    [needsNetwork, withFiles, repairs, db, patchData, fail],
   )
 
   const updateAppliance = useCallback(
@@ -268,8 +290,10 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   const deleteAppliance = useCallback(
     async (id: string) => {
       await needsNetwork()
-      const { error } = await db.from('appliances').delete().eq('id', id)
-      if (error) return fail(error)
+      await withFiles(repairs.filter((r) => r.applianceId === id).map((r) => r.id), async () => {
+        const { error } = await db.from('appliances').delete().eq('id', id)
+        if (error) fail(error)
+      })
       patchData((d) => {
         const gone = new Set(d.repairs.filter((r) => r.applianceId === id).map((r) => r.id))
         return {
@@ -280,21 +304,23 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         }
       })
     },
-    [needsNetwork, db, patchData, fail],
+    [needsNetwork, withFiles, repairs, db, patchData, fail],
   )
 
   const deleteRepair = useCallback(
     async (id: string) => {
       await needsNetwork()
-      const { error } = await db.from('repairs').delete().eq('id', id)
-      if (error) return fail(error)
+      await withFiles([id], async () => {
+        const { error } = await db.from('repairs').delete().eq('id', id)
+        if (error) fail(error)
+      })
       patchData((d) => ({
         ...d,
         repairs: d.repairs.filter((r) => r.id !== id),
         quotes: d.quotes.map((q) => (q.repairId === id ? { ...q, repairId: undefined } : q)),
       }))
     },
-    [needsNetwork, db, patchData, fail],
+    [needsNetwork, withFiles, db, patchData, fail],
   )
 
   const addAppliance = useCallback(

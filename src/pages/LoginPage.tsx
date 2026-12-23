@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Field, TextInput } from '../components/ui'
+import { enterExample } from '../lib/example'
 import { translateAuthError } from '../lib/authErrors'
 
 type Mode = 'entrar' | 'registro' | 'recuperar'
 
 
 export function LoginPage({ db }: { db: SupabaseClient }) {
-  const [mode, setMode] = useState<Mode>('entrar')
+  const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(location.search).has('registro') ? 'registro' : 'entrar'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -108,6 +109,15 @@ export function LoginPage({ db }: { db: SupabaseClient }) {
             </button>
           )}
         </div>
+
+        {mode !== 'recuperar' && (
+          <div className="mt-4 border-t border-slate-200 pt-5 text-center">
+            <Button type="button" variant="secondary" className="h-12 w-full" onClick={enterExample}>
+              Probar con datos de ejemplo
+            </Button>
+            <p className="mt-2 text-xs text-slate-500">Sin cuenta. Toca lo que quieras: nada es real.</p>
+          </div>
+        )}
       </div>
     </div>
   )

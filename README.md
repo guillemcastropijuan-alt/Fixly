@@ -26,6 +26,8 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - Guardado automático mientras se escribe.
 - Trabajo sin cobertura: se puede abrir la app, crear clientes, equipos y reparaciones, rellenar la ficha, hacer fotos y firmar. Los cambios quedan en una cola en el móvil (`src/data/outbox.ts`) y se suben en orden al volver la red. Presupuestos, borrados, ajustes e importaciones necesitan conexión.
 - Logo y color propios en los PDF, y botón de ayuda por correo.
+- Modo de ejemplo sin cuenta: botón en la entrada o enlace directo `/?ejemplo`. No se mezcla con los datos reales.
+- Fotos opcionales en el parte de trabajo en PDF.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
@@ -34,7 +36,7 @@ Sin Supabase configurado, la app arranca en **modo demo** con datos de prueba gu
 
 ### Próximas ideas
 
-- Incluir las fotos en el PDF del parte (opcional).
+- Controlar qué reparaciones están cobradas.
 - Invitar a otros técnicos a la misma empresa.
 
 ## Requisitos

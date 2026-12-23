@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Appliance, Client, Repair } from '../types'
 import { useData } from '../data/api'
+import { stopIfExample } from '../data/mock'
 import { repairMessages, whatsappNumber, whatsappUrl } from '../lib/whatsapp'
 import { Icon } from './Icon'
 import { Sheet } from './ui'
@@ -19,7 +20,7 @@ export function WhatsAppButton({ client, appliance, repair }: { client: Client; 
         <div className="max-h-[65dvh] space-y-2 overflow-y-auto px-5 pb-2">
           <p className="text-sm text-slate-500">Elige un mensaje. Podrás cambiarlo antes de enviarlo.</p>
           {repairMessages(client.name, company.name, appliance, repair).map((m) => (
-            <a key={m.label} href={whatsappUrl(client.phone, m.text)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block rounded-xl bg-slate-100 px-4 py-3 active:bg-slate-200">
+            <a key={m.label} href={whatsappUrl(client.phone, m.text)} target="_blank" rel="noreferrer" onClick={(e) => { stopIfExample(client.id, e); setOpen(false) }} className="block rounded-xl bg-slate-100 px-4 py-3 active:bg-slate-200">
               <span className="block font-semibold">{m.label}</span>
               <span className="line-clamp-2 text-sm text-slate-600">{m.text}</span>
             </a>

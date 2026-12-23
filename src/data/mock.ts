@@ -13,21 +13,21 @@ const daysAgo = (d: number, h = 10) => {
 export const mockCompany: CompanySettings = {
   name: 'Reparaciones Martínez',
   taxId: '12345678Z',
-  phone: '600 123 456',
-  email: 'info@reparacionesmartinez.es',
+  phone: '600 000 001',
+  email: 'taller@example.com',
   address: 'C/ de Llucmajor 12, 08042 Barcelona',
   defaultVat: 21,
 }
 
 export const mockClients: Client[] = [
-  { id: 'c1', name: 'Marta Puig Soler', phone: '612 345 678', email: 'marta.puig@gmail.com', address: 'C/ de Pi i Molist 45, 3º 2ª', postalCode: '08016', city: 'Barcelona', notes: 'Llamar antes de ir. Portero automático no funciona.', createdAt: daysAgo(120) },
-  { id: 'c2', name: 'Jordi Ferrer Vidal', phone: '634 112 908', address: 'Pg. Fabra i Puig 210, 1º 1ª', postalCode: '08031', city: 'Barcelona', createdAt: daysAgo(90) },
-  { id: 'c3', name: 'Carmen López García', phone: '655 870 221', email: 'carmenlg@hotmail.com', address: 'Av. Meridiana 380, 6º 4ª', postalCode: '08027', city: 'Barcelona', notes: 'Solo mañanas.', createdAt: daysAgo(75) },
-  { id: 'c4', name: 'Bar Can Pep', phone: '933 456 120', email: 'canpep@gmail.com', address: 'C/ de Felip II 88', postalCode: '08027', city: 'Barcelona', notes: 'Cliente de empresa. Pedir factura a nombre de Can Pep SL.', createdAt: daysAgo(60) },
-  { id: 'c5', name: 'Antonio Ruiz Martín', phone: '699 401 773', address: 'C/ Major 14', postalCode: '08921', city: 'Santa Coloma de Gramenet', createdAt: daysAgo(40) },
-  { id: 'c6', name: 'Laia Serra Font', phone: '622 908 115', email: 'laia.serra@outlook.com', address: 'C/ de Fabra i Puig 31, bajos', postalCode: '08030', city: 'Barcelona', createdAt: daysAgo(25) },
-  { id: 'c7', name: 'Francisco Gil Navarro', phone: '646 230 554', address: 'Rbla. de Badal 102, 2º 1ª', postalCode: '08014', city: 'Barcelona', createdAt: daysAgo(12) },
-  { id: 'c8', name: 'Núria Camps Roca', phone: '611 772 390', address: 'C/ de Vilapicina 7', postalCode: '08031', city: 'Barcelona', createdAt: daysAgo(3) },
+  { id: 'c1', name: 'Marta Puig Soler', phone: '600 000 002', email: 'marta.puig@example.com', address: 'C/ de Pi i Molist 45, 3º 2ª', postalCode: '08016', city: 'Barcelona', notes: 'Llamar antes de ir. Portero automático no funciona.', createdAt: daysAgo(120) },
+  { id: 'c2', name: 'Jordi Ferrer Vidal', phone: '600 000 003', address: 'Pg. Fabra i Puig 210, 1º 1ª', postalCode: '08031', city: 'Barcelona', createdAt: daysAgo(90) },
+  { id: 'c3', name: 'Carmen López García', phone: '600 000 004', email: 'carmenlg@example.com', address: 'Av. Meridiana 380, 6º 4ª', postalCode: '08027', city: 'Barcelona', notes: 'Solo mañanas.', createdAt: daysAgo(75) },
+  { id: 'c4', name: 'Bar Can Pep', phone: '600 000 005', email: 'canpep@example.com', address: 'C/ de Felip II 88', postalCode: '08027', city: 'Barcelona', notes: 'Cliente de empresa. Pedir factura a nombre de Can Pep SL.', createdAt: daysAgo(60) },
+  { id: 'c5', name: 'Antonio Ruiz Martín', phone: '600 000 006', address: 'C/ Major 14', postalCode: '08921', city: 'Santa Coloma de Gramenet', createdAt: daysAgo(40) },
+  { id: 'c6', name: 'Laia Serra Font', phone: '600 000 007', email: 'laia.serra@example.com', address: 'C/ de Fabra i Puig 31, bajos', postalCode: '08030', city: 'Barcelona', createdAt: daysAgo(25) },
+  { id: 'c7', name: 'Francisco Gil Navarro', phone: '600 000 008', address: 'Rbla. de Badal 102, 2º 1ª', postalCode: '08014', city: 'Barcelona', createdAt: daysAgo(12) },
+  { id: 'c8', name: 'Núria Camps Roca', phone: '600 000 009', address: 'C/ de Vilapicina 7', postalCode: '08031', city: 'Barcelona', createdAt: daysAgo(3) },
 ]
 
 export const mockAppliances: Appliance[] = [
@@ -91,3 +91,11 @@ export const mockQuotes: Quote[] = [
     items: [{ id: 'q3i1', kind: 'mano_obra', concept: 'Revisión y ajuste', quantity: 1, unitPrice: 60 }],
   },
 ]
+
+const exampleIds = new Set(mockClients.map((c) => c.id))
+/** Los clientes de ejemplo no existen: no se les llama ni se les escribe. */
+export function stopIfExample(clientId: string, e: { preventDefault(): void }) {
+  if (!exampleIds.has(clientId)) return
+  e.preventDefault()
+  alert('Es un cliente de ejemplo. Con tus clientes se abriría la llamada o el WhatsApp.')
+}

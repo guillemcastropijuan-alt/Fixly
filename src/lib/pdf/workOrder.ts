@@ -1,7 +1,8 @@
 import { numberLabel } from '../format'
 import type { Appliance, Client, CompanySettings, Repair } from '../../types'
+import type { PdfPhoto } from './photos'
 import { STATUS_LABEL } from '../status'
-import { M, MUTED, ensureSpace, applianceRows, clientRows, euro, footer, header, infoBoxes, newDoc, pct, pdfDate, signatureBoxes, textSection, totalsBlock } from './common'
+import { M, MUTED, ensureSpace, applianceRows, clientRows, euro, footer, header, infoBoxes, newDoc, pct, pdfDate, photoPages, signatureBoxes, textSection, totalsBlock } from './common'
 
 // Parte de trabajo en PDF (A4).
 
@@ -12,13 +13,14 @@ export interface WorkOrderData {
   repair: Repair
   /** Firma del cliente (PNG en data URL). */
   signature?: string
+  photos?: PdfPhoto[]
 }
 
 export function workOrderFileName(repair: Repair) {
   return `Parte-${repair.reference}.pdf`
 }
 
-export async function buildWorkOrderPdf({ company, client, appliance, repair, signature }: WorkOrderData): Promise<Blob> {
+export async function buildWorkOrderPdf({ company, client, appliance, repair, signature, photos = [] }: WorkOrderData): Promise<Blob> {
   const doc = await newDoc(`Parte de trabajo ${repair.reference}`, company)
 
   let y = header(doc, company, 'PARTE DE TRABAJO', [
@@ -56,10 +58,12 @@ export async function buildWorkOrderPdf({ company, client, appliance, repair, si
     euro((baseC + vatC) / 100),
     `Estado: ${STATUS_LABEL[repair.status]}`,
   )
-  y = ensureSpace(doc, y, 40)
+  y = ensureSpace(doc, y, 46)
   doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...MUTED)
   doc.text('La reparación tiene una garantía de 3 meses desde la entrega del aparato.', M, y)
-  signatureBoxes(doc, y + 6, ['Firma del técnico', 'Conformidad del cliente'], [undefined, signature])
+  doc.text('Este documento no es una factura.', M, y + 4.5)
+  signatureBoxes(doc, y + 10, ['Firma del técnico', 'Conformidad del cliente'], [undefined, signature])
+  if (photos.length) photoPages(doc, photos)
   footer(doc, `${company.name} · Parte ${repair.reference}`)
   return doc.output('blob')
 }
