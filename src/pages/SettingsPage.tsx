@@ -46,6 +46,13 @@ export function SettingsPage() {
           </Card>
         )}
 
+        <Section title="Importar y exportar">
+          <List>
+            <ListRow to="/ajustes/importar" leading={<Icon name="upload" className="size-5 shrink-0 text-brand" />} title="Importar datos" detail="Trae tus clientes de otra app o de un Excel" />
+            <ListRow to="/ajustes/exportar" leading={<Icon name="download" className="size-5 shrink-0 text-brand" />} title="Exportar datos" detail="Llévate todo en Excel o CSV" />
+          </List>
+        </Section>
+
         <Section title="Datos de la empresa">
           <Card className="space-y-3 p-4">
             <p className="text-sm text-slate-500">Saldrán en los presupuestos y partes de trabajo. Se guardan solos.</p>
@@ -86,13 +93,6 @@ export function SettingsPage() {
           </List>
         </Section>
 
-        <Section title="Tus datos">
-          <List>
-            <ListRow to="/ajustes/importar" leading={<Icon name="upload" className="size-5 shrink-0 text-brand" />} title="Traer datos de otra app" detail="Desde un archivo Excel o CSV" />
-            <ListRow to="/ajustes/exportar" leading={<Icon name="download" className="size-5 shrink-0 text-brand" />} title="Descargar mis datos" detail="Todo en Excel o CSV" />
-          </List>
-        </Section>
-
         {mode === 'demo' && resetDemo && (
           <Section title="Datos de prueba">
             <Button
@@ -110,7 +110,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.9</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.9.1</p>
       </div>
     </>
   )

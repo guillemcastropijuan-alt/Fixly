@@ -102,7 +102,7 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="Traer datos de otra app" subtitle={fileName || undefined} back />
+      <PageHeader title="Importar datos" subtitle={fileName || undefined} back />
       <div className="px-4 pb-6 md:px-0">
         <input
           ref={input}

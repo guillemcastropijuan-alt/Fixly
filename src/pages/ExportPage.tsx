@@ -35,7 +35,7 @@ export function ExportPage() {
 
   return (
     <>
-      <PageHeader title="Descargar mis datos" back />
+      <PageHeader title="Exportar datos" back />
       <div className="px-4 pb-6 md:px-0">
         <Card className="p-4">
           <p className="font-semibold">Todo en un Excel</p>
