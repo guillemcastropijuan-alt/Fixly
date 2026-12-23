@@ -24,10 +24,11 @@ App web (PWA) para técnicos de reparación de electrodomésticos: clientes, ele
 - WhatsApp con mensajes ya escritos (visita, de camino, pieza, terminada). Los envía el técnico.
 - Resguardo de depósito en PDF y aviso de garantía de 3 meses desde la entrega.
 - Guardado automático mientras se escribe.
-- Trabajo sin cobertura: se puede abrir la app, crear clientes, equipos y reparaciones, rellenar la ficha, hacer fotos y firmar. Los cambios quedan en una cola en el móvil (`src/data/outbox.ts`) y se suben en orden al volver la red. Presupuestos, borrados, ajustes e importaciones necesitan conexión.
+- Trabajo sin cobertura: se puede abrir la app, crear clientes, equipos y reparaciones, rellenar la ficha, hacer fotos, firmar y preparar presupuestos. Los cambios quedan en una cola en el móvil (`src/data/outbox.ts`) y se suben en orden al volver la red. Borrados, ajustes e importaciones necesitan conexión.
 - Logo y color propios en los PDF, y botón de ayuda por correo.
 - Modo de ejemplo sin cuenta: botón en la entrada o enlace directo `/?ejemplo`. No se mezcla con los datos reales.
 - Fotos opcionales en el parte de trabajo en PDF.
+- Reparaciones cobradas y por cobrar, con el total pendiente en Inicio.
 - PWA instalable (manifest, iconos, service worker).
 - Esquema de Supabase multiempresa con RLS, probado.
 - Con Supabase configurado: acceso con correo y contraseña, registro, recuperación de contraseña, alta del negocio en el primer acceso y todos los datos guardados en la nube.
@@ -36,7 +37,7 @@ Sin Supabase configurado, la app arranca en **modo demo** con datos de prueba gu
 
 ### Próximas ideas
 
-- Controlar qué reparaciones están cobradas.
+- Lista de piezas por pedir.
 - Invitar a otros técnicos a la misma empresa.
 
 ## Requisitos
@@ -68,6 +69,7 @@ npm run lint
    - `20261222000000_presupuestos.sql`
    - `20261222200000_agenda_y_garantia.sql`
    - `20261222230000_logo_y_color.sql`
+   - `20261223010000_cobros.sql`
 3. Copia `.env.example` como `.env.local` y rellena:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)

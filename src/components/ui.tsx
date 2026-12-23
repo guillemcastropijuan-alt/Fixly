@@ -1,9 +1,18 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, type NavigateFunction } from 'react-router-dom'
 import { Icon, type IconName } from './Icon'
 
 // Piezas de interfaz reutilizables. Todo pensado para el pulgar:
 // zonas táctiles de al menos 44-48 px y acciones principales abajo.
+
+/** Vuelve atrás; si se ha entrado directamente por un enlace, va al inicio. */
+export function goBack(navigate: NavigateFunction) {
+  if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1)
+  else navigate('/', { replace: true })
+}
+
+/** Enlace pequeño junto al título de una sección, con zona táctil cómoda. */
+export const sectionLink = '-my-3 -mr-1 inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand'
 
 export function PageHeader({ title, subtitle, back, action }: { title: string; subtitle?: string; back?: boolean; action?: ReactNode }) {
   const navigate = useNavigate()
@@ -12,7 +21,7 @@ export function PageHeader({ title, subtitle, back, action }: { title: string; s
       <div className="flex items-center gap-2 px-4 pt-3 pb-2 md:px-0">
         {back && (
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => goBack(navigate)}
             className="-ml-2 grid size-11 place-items-center rounded-full text-slate-700 active:bg-slate-200"
             aria-label="Volver"
           >
@@ -134,7 +143,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-slate-700">
         {label}
-        {hint && <span className="font-normal text-slate-400"> · {hint}</span>}
+        {hint && <span className="font-normal text-slate-500"> · {hint}</span>}
       </span>
       {children}
     </label>
@@ -171,7 +180,7 @@ export function InfoRow({ icon, label, children }: { icon?: IconName; label: str
       {icon && <Icon name={icon} className="mt-0.5 size-5 shrink-0 text-slate-400" />}
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-slate-500">{label}</div>
-        <div className="text-slate-900">{children}</div>
+        <div className="text-slate-900 [overflow-wrap:anywhere]">{children}</div>
       </div>
     </div>
   )

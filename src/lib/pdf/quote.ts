@@ -1,3 +1,4 @@
+import { numberLabel } from '../format'
 import type { jsPDF } from 'jspdf'
 import type { Appliance, Client, CompanySettings, Quote } from '../../types'
 import { itemAmount, quoteTotals } from '../quotes'
@@ -24,7 +25,7 @@ export function quoteFileName(quote: Quote) {
 export async function buildQuotePdf({ company, client, appliance, quote }: QuotePdfData): Promise<Blob> {
   const doc = await newDoc(`Presupuesto ${quote.reference}`, company)
 
-  let y = header(doc, company, 'PRESUPUESTO', [`Nº ${quote.reference}`, `Fecha: ${pdfDate(quote.issuedOn)}`, `Válido ${QUOTE_VALIDITY_DAYS} días`])
+  let y = header(doc, company, 'PRESUPUESTO', [numberLabel(quote.reference), `Fecha: ${pdfDate(quote.issuedOn)}`, `Válido ${QUOTE_VALIDITY_DAYS} días`])
   y = infoBoxes(doc, y, [
     { title: 'CLIENTE', rows: clientRows(client) },
     ...(appliance ? [{ title: 'ELECTRODOMÉSTICO', rows: applianceRows(appliance) }] : []),

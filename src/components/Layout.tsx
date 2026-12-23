@@ -65,7 +65,7 @@ export function Layout() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-medium ${isActive ? 'text-brand' : 'text-slate-500'}`
+                `flex h-16 flex-col items-center justify-center gap-1 text-[min(0.7rem,12px)] font-medium ${isActive ? 'text-brand' : 'text-slate-500'}`
               }
             >
               <Icon name={item.icon} className="size-6" />

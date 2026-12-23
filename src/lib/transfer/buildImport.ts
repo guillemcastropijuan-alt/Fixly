@@ -153,6 +153,7 @@ export function buildImport(rows: Cell[][], numbers: number[], mapping: Mapping,
           laborCost: money(split ? 'laborCost' : 'baseTotal'),
           partsCost: money('partsCost'),
           status: status ?? defaultStatus,
+          paidAt: isPaid(text('paid'), statusText, status ?? defaultStatus) ? (date ?? new Date()).toISOString() : undefined,
           internalNotes: [ref && PREVIOUS_REF + ref, text('repairNotes')].filter(Boolean).join('\n') || undefined,
         }
         batch.repairs.push(repair)
@@ -247,8 +248,18 @@ export function toMoney(c: Cell): number | null {
   return v < 1e8 ? Math.round(v * 100) / 100 : null
 }
 
+const OWED = /(pendiente|falta|sin|no) (de |por )?(cobr|pag|abon)/
+
+/** Lo entregado hace tiempo se da por cobrado salvo que el archivo diga lo contrario. */
+function isPaid(paid: string, statusText: string, status: RepairStatus) {
+  const p = key(paid)
+  if (p) return !/^(no|n|0|false|falso|pendiente)\b/.test(p)
+  return status === 'entregada' && !OWED.test(key(statusText))
+}
+
 export function toStatus(s: string): RepairStatus | null {
   const k = key(s)
+  if (OWED.test(k)) return 'entregada'
   if (!k || /^(no|sin) /.test(k)) return null
   if (/entregad|cobrad|facturad|pagad|cerrad|archivad|delivered|closed|paid/.test(k)) return 'entregada'
   if (/pieza|recambio|repuesto|material|parts/.test(k)) return 'esperando_piezas'

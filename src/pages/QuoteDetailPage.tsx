@@ -6,8 +6,9 @@ import { formatDate, formatMoney, uid } from '../lib/format'
 import { ITEM_KIND_LABEL, QUOTE_STATUSES, QUOTE_STATUS_LABEL, QUOTE_STATUS_STYLE, itemAmount, quoteToRepairCosts, quoteTotals } from '../lib/quotes'
 import { buildQuotePdf, quoteFileName } from '../lib/pdf/quote'
 import { Icon } from '../components/Icon'
+import { NumberInput } from '../components/NumberInput'
 import { PdfButton } from '../components/PdfButton'
-import { Button, Card, EmptyState, Field, PageHeader, Section, TextArea, TextInput } from '../components/ui'
+import { Button, Card, EmptyState, Field, goBack, PageHeader, Section, TextArea, TextInput } from '../components/ui'
 
 export function QuoteDetailPage() {
   const { id } = useParams()
@@ -65,6 +66,17 @@ function QuoteEditor({ quote }: { quote: Quote }) {
     },
     [quote.id, updateQuote],
   )
+  // Y si se cambia de app o se bloquea el móvil a media frase
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== 'hidden' || !pending.current) return
+      saved.current = { ...saved.current, ...pending.current }
+      updateQuote(quote.id, pending.current).catch(() => {})
+      pending.current = null
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [quote.id, updateQuote])
 
   const flush = () => {
     if (!same(draft, saved.current)) {
@@ -112,7 +124,7 @@ function QuoteEditor({ quote }: { quote: Quote }) {
               ¿Pasar los importes a la reparación {repair.reference}? Mano de obra {formatMoney(costs.laborCost)} · Piezas {formatMoney(costs.partsCost)}.
             </p>
             <Button
-              className="mt-3 h-11 w-full bg-emerald-600 text-sm active:bg-emerald-700"
+              className="mt-3 h-11 w-full bg-emerald-700 text-sm active:bg-emerald-800"
               onClick={() => {
                 flush()
                 updateRepair(repair.id, costs).catch(() => {})
@@ -167,22 +179,22 @@ function QuoteEditor({ quote }: { quote: Quote }) {
                     <button
                       key={k}
                       onClick={() => setItem(item.id, { kind: k })}
-                      className={`h-8 rounded-full px-3 text-xs font-semibold ${item.kind === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
+                      className={`h-10 rounded-full px-3 text-xs font-semibold ${item.kind === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
                     >
                       {ITEM_KIND_LABEL[k]}
                     </button>
                   ))}
-                  <button onClick={() => removeItem(item.id)} className="ml-auto grid size-9 place-items-center rounded-full text-slate-400 active:bg-red-50 active:text-red-600" aria-label="Quitar concepto">
+                  <button onClick={() => removeItem(item.id)} className="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-red-600" aria-label="Quitar concepto">
                     <Icon name="x" className="size-5" />
                   </button>
                 </div>
                 <TextInput value={item.concept} onChange={(e) => setItem(item.id, { concept: e.target.value })} placeholder="Concepto" />
                 <div className="mt-2.5 grid grid-cols-[5rem_1fr_auto] items-end gap-2.5">
                   <Field label="Cant.">
-                    <TextInput type="number" inputMode="decimal" min={0} step="0.5" value={item.quantity} onChange={(e) => setItem(item.id, { quantity: Number(e.target.value) })} />
+                    <NumberInput empty={1} value={item.quantity} onChange={(n) => setItem(item.id, { quantity: n })} />
                   </Field>
                   <Field label="Precio (€)">
-                    <TextInput type="number" inputMode="decimal" min={0} step="0.01" value={item.unitPrice} onChange={(e) => setItem(item.id, { unitPrice: Number(e.target.value) })} />
+                    <NumberInput value={item.unitPrice} onChange={(n) => setItem(item.id, { unitPrice: n })} />
                   </Field>
                   <div className="pb-3 text-right font-semibold tabular-nums">{formatMoney(itemAmount(item))}</div>
                 </div>
@@ -209,15 +221,7 @@ function QuoteEditor({ quote }: { quote: Quote }) {
             <div className="mt-2 flex items-center justify-between gap-3">
               <label className="flex items-center gap-2 text-slate-600">
                 IVA
-                <TextInput
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={draft.vatRate}
-                  onChange={(e) => setDraft((d) => ({ ...d, vatRate: Number(e.target.value) }))}
-                  className="!h-10 w-20 text-center"
-                />
+                <NumberInput max={100} value={draft.vatRate} onChange={(n) => setDraft((d) => ({ ...d, vatRate: n }))} className="!h-10 w-20 text-center" />
                 %
               </label>
               <span className="tabular-nums">{formatMoney(totals.vat)}</span>
@@ -247,7 +251,7 @@ function QuoteEditor({ quote }: { quote: Quote }) {
             pending.current = null
             try {
               await deleteQuote(quote.id)
-              navigate(-1)
+              goBack(navigate)
             } catch {
               /* el aviso ya se muestra */
             }

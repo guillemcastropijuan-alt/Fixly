@@ -20,6 +20,8 @@ export interface DataApi {
   hasAgenda: boolean
   /** false si falta la migración del logo y el color. */
   hasBranding: boolean
+  /** false si falta la migración de los cobros. */
+  hasPayments: boolean
   /** Cambios guardados en el móvil que aún no se han subido. */
   pending: number
   /** Cambios que el servidor ha rechazado. */

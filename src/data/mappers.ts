@@ -104,6 +104,7 @@ export const toRepair = (r: Row): Repair => ({
   internalNotes: opt(r.internal_notes),
   visitAt: opt(r.visit_at),
   deliveredAt: opt(r.delivered_at),
+  paidAt: opt(r.paid_at),
 })
 
 export const fromRepairPatch = (p: RepairPatch): Row => {
@@ -119,6 +120,7 @@ export const fromRepairPatch = (p: RepairPatch): Row => {
   if (p.status !== undefined) row.status = p.status
   if (p.internalNotes !== undefined) row.internal_notes = nul(p.internalNotes)
   if (p.visitAt !== undefined) row.visit_at = nul(p.visitAt)
+  if (p.paidAt !== undefined) row.paid_at = nul(p.paidAt)
   return row
 }
 

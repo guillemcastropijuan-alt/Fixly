@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { addToQueue, isRetryable, listQueue, removeFromQueue, saveInQueue, sendChange, type Change, type QueuedChange } from '../data/outbox'
+import { addToQueue, creates, isRetryable, listQueue, merge, needs, removeFromQueue, saveInQueue, sendChange, type Change, type QueuedChange } from '../data/outbox'
 
 interface Waiter {
   resolve: () => void
   reject: (e: unknown) => void
 }
 
-function repairOf(c: Change) {
-  if (c.type === 'updateRepair') return c.id
-  if (c.type === 'addPhoto') return c.attachment.repairId
-  return c.type === 'deletePhoto' ? c.repairId : undefined
+/**
+ * Sin red, escribir en un mismo campo generaría decenas de cambios: se juntan en
+ * uno. Solo si nadie está subiendo la cola en este momento, ni en otra pestaña.
+ */
+async function joinLast(userId: string, change: Change): Promise<number | null> {
+  if (!navigator.locks) return null
+  return navigator.locks.request('bolty-subida', { ifAvailable: true }, async (lock) => {
+    if (!lock) return null
+    const last = (await listQueue(userId)).at(-1)
+    const joined = last && !last.failed ? merge(last.change, change) : null
+    if (!last || !joined) return null
+    await saveInQueue({ ...last, change: joined })
+    return last.seq
+  })
 }
 
 /** Sube la cola de cambios: al momento si hay red, y si no, en cuanto vuelva. */
@@ -40,9 +50,9 @@ export function useOutbox(db: SupabaseClient, userId: string, onSent: (c: Change
       if (!item) return
       const waiter = waiters.current.get(item.seq)
       try {
-        // Si su reparación fue rechazada, este cambio espera con ella (no se pierde)
-        const parent = repairOf(item.change)
-        if (parent && queue.some((x) => x.failed && x.change.type === 'addRepair' && x.change.repair.id === parent)) throw { code: 'PARENT', message: 'La reparación aún no se ha podido subir' }
+        // Si depende de algo que fue rechazado, espera con ello (no se pierde)
+        const parents = needs(item.change)
+        if (queue.some((x) => x.failed && parents.includes(creates(x.change) ?? '-'))) throw { code: 'PARENT', message: 'Depende de algo que aún no se ha podido subir' }
         const res = await sendChange(db, item.companyId, item.change)
         await removeFromQueue(item.seq)
         sent.current(item.change, res.reference)
@@ -77,14 +87,14 @@ export function useOutbox(db: SupabaseClient, userId: string, onSent: (c: Change
     async (companyId: string, change: Change) => {
       let seq: number
       try {
-        seq = await addToQueue({ userId, companyId, change })
+        seq = (navigator.onLine ? null : await joinLast(userId, change)) ?? (await addToQueue({ userId, companyId, change }))
       } catch {
         // Navegador sin almacén local (modo privado): se envía directamente
         const res = await sendChange(db, companyId, change)
         sent.current(change, res.reference)
         return
       }
-      setPending((n) => n + 1)
+      await count()
       if (!navigator.onLine) return
       await new Promise<void>((resolve, reject) => {
         const t = setTimeout(() => {
@@ -104,7 +114,7 @@ export function useOutbox(db: SupabaseClient, userId: string, onSent: (c: Change
           })
       })
     },
-    [db, userId, flush],
+    [db, userId, flush, count],
   )
 
   const retryFailed = useCallback(async () => {

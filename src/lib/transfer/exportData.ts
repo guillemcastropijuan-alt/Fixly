@@ -12,6 +12,8 @@ export interface ExportSource {
   appliances: Appliance[]
   repairs: Repair[]
   quotes: Quote[]
+  /** Añade la columna «Cobrada». */
+  hasPayments?: boolean
 }
 
 type Value = string | number | Date | null
@@ -57,11 +59,12 @@ export function exportTables(src: ExportSource): ExportTable[] {
         { title: 'Nº de reparación', width: 17 }, { title: 'Fecha', width: 12 }, { title: 'Estado', width: 17 }, ...CLIENT_COLS, ...APPLIANCE_COLS,
         { title: 'Avería', width: 36 }, { title: 'Diagnóstico', width: 36 }, { title: 'Trabajo realizado', width: 36 }, { title: 'Piezas', width: 28 },
         { title: 'Mano de obra', width: 14, money: true }, { title: 'Coste de piezas', width: 15, money: true }, { title: 'Total sin IVA', width: 14, money: true },
+        ...(src.hasPayments ? [{ title: 'Cobrada', width: 10 }] : []),
         { title: 'Notas internas', width: 36 },
       ],
       rows: src.repairs.map((r) => [
         r.reference, day(r.createdAt), STATUS_LABEL[r.status], ...who(r.clientId), ...what(r.applianceId),
-        r.problem, r.diagnosis ?? '', r.workDone ?? '', r.parts ?? '', r.laborCost, r.partsCost, Math.round((r.laborCost + r.partsCost) * 100) / 100, r.internalNotes ?? '',
+        r.problem, r.diagnosis ?? '', r.workDone ?? '', r.parts ?? '', r.laborCost, r.partsCost, Math.round((r.laborCost + r.partsCost) * 100) / 100, ...(src.hasPayments ? [r.paidAt ? 'Sí' : 'No'] : []), r.internalNotes ?? '',
       ]),
     },
     {

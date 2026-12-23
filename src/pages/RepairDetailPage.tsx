@@ -3,15 +3,17 @@ import type { Repair } from '../types'
 import { useData, useLookup } from '../data/api'
 import { stopIfExample } from '../data/mock'
 import { useRepairDraft } from '../hooks/useRepairDraft'
+import { repairTotal } from '../lib/payments'
 import { activeWarranty, warrantyEnd } from '../lib/warranty'
 import { buildReceiptPdf, receiptFileName } from '../lib/pdf/receipt'
+import { NumberInput } from '../components/NumberInput'
 import { VisitField } from '../components/VisitField'
 import { WhatsAppButton } from '../components/WhatsAppButton'
 
 import { formatDate, formatMoney } from '../lib/format'
 import { StatusControl } from '../components/Status'
 import { Icon } from '../components/Icon'
-import { Card, EmptyState, Field, List, PageHeader, Section, TextArea, TextInput } from '../components/ui'
+import { Card, EmptyState, Field, List, PageHeader, Section, TextArea, sectionLink } from '../components/ui'
 import { QuoteRow } from '../components/QuoteRow'
 import { RepairMedia } from '../components/RepairMedia'
 import { useAttachments } from '../hooks/useAttachments'
@@ -38,7 +40,7 @@ export function RepairDetailPage() {
 }
 
 function RepairDetail({ repair }: { repair: Repair }) {
-  const { updateRepair, setRepairStatus, deleteRepair, company, quotes, repairs, hasAgenda } = useData()
+  const { updateRepair, setRepairStatus, deleteRepair, company, quotes, repairs, hasAgenda, hasPayments } = useData()
   const navigate = useNavigate()
   const attachments = useAttachments(repair.id)
   const signature = attachments.items?.filter((x) => x.fileName === SIGNATURE_FILE).at(-1)
@@ -53,7 +55,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
   const warranty = repair.status === 'entregada' || !a ? undefined : activeWarranty(repairs, a.id, repair.id)
   const total = (Number(draft.laborCost) || 0) + (Number(draft.partsCost) || 0)
   const vatRate = company.defaultVat ?? 21
-  const totalWithVat = Math.round(total * (1 + vatRate / 100) * 100) / 100
+  const totalWithVat = repairTotal(draft, vatRate)
 
   return (
     <>
@@ -128,10 +130,10 @@ function RepairDetail({ repair }: { repair: Repair }) {
           <Card className="p-4">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Mano de obra (€)">
-                <TextInput type="number" inputMode="decimal" min={0} step="0.01" value={draft.laborCost} onChange={(e) => set('laborCost', Number(e.target.value))} onBlur={save} />
+                <NumberInput value={draft.laborCost} onChange={(n) => set('laborCost', n)} onBlur={save} />
               </Field>
               <Field label="Piezas (€)">
-                <TextInput type="number" inputMode="decimal" min={0} step="0.01" value={draft.partsCost} onChange={(e) => set('partsCost', Number(e.target.value))} onBlur={save} />
+                <NumberInput value={draft.partsCost} onChange={(n) => set('partsCost', n)} onBlur={save} />
               </Field>
             </div>
             <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
@@ -144,6 +146,14 @@ function RepairDetail({ repair }: { repair: Repair }) {
                 <span className="text-2xl font-bold tabular-nums">{formatMoney(totalWithVat)}</span>
               </div>
             </div>
+            {hasPayments && total > 0 && (
+              <div className={`mt-4 flex items-center gap-2 rounded-xl py-1 pr-1 pl-4 ${repair.paidAt ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-50 text-slate-700'}`}>
+                <span className="min-w-0 flex-1 text-sm font-medium">{repair.paidAt ? `Cobrada el ${formatDate(repair.paidAt)}` : 'Sin cobrar'}</span>
+                <button onClick={() => updateRepair(repair.id, { paidAt: repair.paidAt ? '' : new Date().toISOString() }).catch(() => {})} className={`h-11 shrink-0 rounded-lg px-4 text-sm font-semibold ${repair.paidAt ? 'text-emerald-800' : 'bg-emerald-700 text-white active:bg-emerald-800'}`}>
+                  {repair.paidAt ? 'Deshacer' : 'Marcar cobrada'}
+                </button>
+              </div>
+            )}
           </Card>
         </Section>
 
@@ -182,7 +192,7 @@ function RepairDetail({ repair }: { repair: Repair }) {
           </div>
         )}
 
-        <Section title={`Presupuestos (${repairQuotes.length})`} action={<Link to={`/presupuestos/nuevo?reparacion=${repair.id}`} className="text-sm font-medium text-brand">Crear</Link>}>
+        <Section title={`Presupuestos (${repairQuotes.length})`} action={<Link to={`/presupuestos/nuevo?reparacion=${repair.id}`} className={sectionLink}>Crear</Link>}>
           {repairQuotes.length ? (
             <List>
               {repairQuotes.map((q) => (

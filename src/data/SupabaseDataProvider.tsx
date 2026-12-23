@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Appliance, Attachment, Client, CompanySettings, Quote, Repair, RepairStatus } from '../types'
 import { DataContext, type DataApi, type NewAppliance, type NewClient, type NewQuote, type NewRepair, type QuotePatch, type RepairPatch } from './api'
-import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromQuoteItems, fromQuotePatch, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
+import { fromAppliance, fromApplianceFields, fromClient, fromCompany, fromRepairPatch, toAppliance, toClient, toCompany, toQuote, toRepair } from './mappers'
 import { clearUnsaved } from '../lib/unsaved'
-import type { ImportBatch } from '../lib/transfer/buildImport'
+import { isoDay, type ImportBatch } from '../lib/transfer/buildImport'
 import { idb } from '../lib/idb'
 import { NO_REFERENCE, uid } from '../lib/format'
 import { useOutbox } from '../hooks/useOutbox'
@@ -25,6 +25,7 @@ interface Loaded {
   quotes: Quote[]
   hasAgenda: boolean
   hasBranding: boolean
+  hasPayments: boolean
 }
 
 type Phase = { kind: 'loading' } | { kind: 'no-company' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded }
@@ -64,7 +65,7 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
   if (!members?.length) return { kind: 'no-company' }
   const companyId = members[0].company_id as string
 
-  const [company, clients, appliances, repairs, quotes, agenda] = await Promise.all([
+  const [company, clients, appliances, repairs, quotes, agenda, payments] = await Promise.all([
     db.from('companies').select('*').eq('id', companyId).single(),
     allRows(db, 'clients', companyId, { column: 'name', ascending: true }),
     allRows(db, 'appliances', companyId, { column: 'created_at', ascending: false }),
@@ -72,9 +73,10 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
     allRows(db, 'quotes', companyId, { column: 'created_at', ascending: false }, '*, quote_items(*)'),
     // ¿Está aplicada la migración de la agenda? Si no, la app sigue funcionando sin ella.
     db.from('repairs').select('visit_at').limit(1),
+    db.from('repairs').select('paid_at').limit(1),
   ])
   if (company.error) throw company.error
-  if (agenda.error && isRetryable(agenda.error)) throw agenda.error
+  for (const probe of [agenda, payments]) if (probe.error && isRetryable(probe.error)) throw probe.error
 
   return {
     kind: 'ready',
@@ -87,6 +89,7 @@ async function loadAll(db: SupabaseClient, userId: string): Promise<Phase> {
       quotes: quotes.map(toQuote),
       hasAgenda: !agenda.error,
       hasBranding: 'logo' in company.data!,
+      hasPayments: !payments.error,
     },
   }
 }
@@ -108,10 +111,21 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
 
   // Datos del servidor, más los cambios que aún están en la cola de este móvil.
   // Se mira la cola antes y después de cargar para no perder nada por el camino.
+  const edits = useRef(0)
+  const lastLoad = useRef(0)
   const fetchAll = useCallback(async () => {
+    lastLoad.current = Date.now()
     const queue = () => listQueue(userId).catch(() => [])
     const before = await queue()
-    const loading = loadAll(db, userId).then(async (p): Promise<Phase> => {
+    // Si se cambia algo mientras se carga, lo cargado ya es viejo: se vuelve a pedir
+    const fresh = async () => {
+      for (let i = 0; ; i++) {
+        const start = edits.current
+        const p = await loadAll(db, userId)
+        if (start === edits.current || i === 2) return p
+      }
+    }
+    const loading = fresh().then(async (p): Promise<Phase> => {
       if (p.kind !== 'ready') return p
       const seen = new Map([...before, ...(await queue())].map((q) => [q.seq, q.change]))
       return { kind: 'ready', data: [...seen.values()].reduce<Loaded>(applyChange, p.data) }
@@ -150,8 +164,10 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   const data = phase.kind === 'ready' ? phase.data : null
   const companyId = data?.companyId ?? ''
   const repairs = data?.repairs ?? NO_REPAIRS
+  const hasPayments = data?.hasPayments ?? false
 
   const patchData = useCallback((fn: (d: Loaded) => Loaded) => {
+    edits.current++
     setPhase((p) => (p.kind === 'ready' ? { kind: 'ready', data: fn(p.data) } : p))
   }, [])
 
@@ -164,6 +180,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
   const onSent = useCallback(
     (c: Change, reference?: string) => {
       if (c.type === 'addRepair' && reference) patchData((d) => ({ ...d, repairs: d.repairs.map((r) => (r.id === c.repair.id ? { ...r, reference } : r)) }))
+      if (c.type === 'addQuote' && reference) patchData((d) => ({ ...d, quotes: d.quotes.map((q) => (q.id === c.quote.id ? { ...q, reference } : q)) }))
     },
     [patchData],
   )
@@ -188,9 +205,15 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       if (wasOffline.current) flush().then(fetchAll)
       wasOffline.current = false
     }
+    // Al volver a la app tras un rato, trae lo que se haya hecho desde otro aparato
+    const back = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - lastLoad.current > 120_000) flush().then(fetchAll)
+    }
     window.addEventListener('offline', off)
     window.addEventListener('online', on)
+    document.addEventListener('visibilitychange', back)
     return () => {
+      document.removeEventListener('visibilitychange', back)
       window.removeEventListener('offline', off)
       window.removeEventListener('online', on)
     }
@@ -356,59 +379,30 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
     [needsNetwork, db, companyId, patchData, fail],
   )
 
+  const defaultVat = data?.company.defaultVat ?? 21
   const addQuote = useCallback(
     async (input: NewQuote) => {
-      await needsNetwork()
-      // El número (P-AAAA-0001) lo asigna la base de datos.
-      const { data: row, error } = await db
-        .from('quotes')
-        .insert({
-          company_id: companyId,
-          client_id: input.clientId,
-          repair_id: input.repairId ?? null,
-          description: input.description ?? '',
-          vat_rate: input.vatRate ?? data?.company.defaultVat ?? 21,
-        })
-        .select('*, quote_items(*)')
-        .single()
-      if (error) return fail(error)
-      let quote = toQuote(row)
-      if (input.items?.length) {
-        const { error: iErr } = await db.rpc('save_quote_items', { p_quote_id: quote.id, p_items: fromQuoteItems(input.items) })
-        if (iErr) return fail(iErr)
-        quote = { ...quote, items: input.items }
+      const now = new Date()
+      // El número (P-AAAA-0001) lo asigna la base de datos al subirlo.
+      const quote: Quote = {
+        id: uid(),
+        reference: NO_REFERENCE,
+        clientId: input.clientId,
+        repairId: input.repairId,
+        description: input.description ?? '',
+        vatRate: input.vatRate ?? defaultVat,
+        status: 'borrador',
+        issuedOn: isoDay(now),
+        items: input.items ?? [],
+        createdAt: now.toISOString(),
       }
-      patchData((d) => ({ ...d, quotes: [quote, ...d.quotes] }))
+      await change({ type: 'addQuote', quote })
       return quote
     },
-    [needsNetwork, db, companyId, data?.company.defaultVat, patchData, fail],
+    [change, defaultVat],
   )
 
-  const updateQuote = useCallback(
-    async (id: string, patch: QuotePatch) => {
-      await needsNetwork()
-      let previous: Quote | undefined
-      patchData((d) => ({
-        ...d,
-        quotes: d.quotes.map((q) => {
-          if (q.id !== id) return q
-          previous = q
-          return { ...q, ...patch }
-        }),
-      }))
-      const row = fromQuotePatch(patch)
-      const results = await Promise.all([
-        Object.keys(row).length ? db.from('quotes').update(row).eq('id', id) : Promise.resolve({ error: null }),
-        patch.items ? db.rpc('save_quote_items', { p_quote_id: id, p_items: fromQuoteItems(patch.items) }) : Promise.resolve({ error: null }),
-      ])
-      const error = results.find((r) => r.error)?.error
-      if (error) {
-        if (previous) patchData((d) => ({ ...d, quotes: d.quotes.map((q) => (q.id === id ? previous! : q)) }))
-        fail(error)
-      }
-    },
-    [needsNetwork, db, patchData, fail],
-  )
+  const updateQuote = useCallback((id: string, patch: QuotePatch) => change({ type: 'updateQuote', id, patch }), [change])
 
   const deleteQuote = useCallback(
     async (id: string) => {
@@ -496,7 +490,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       const steps = [
         ['clients', batch.clients.map((c) => ({ id: c.id, ...fromClient(c, companyId) }))],
         ['appliances', batch.appliances.map((a) => ({ id: a.id, ...fromAppliance(a, companyId) }))],
-        ['repairs', batch.repairs.map((r) => ({ id: r.id, company_id: companyId, created_at: r.createdAt, ...fromRepairPatch(r), diagnosis: r.diagnosis ?? null, work_done: r.workDone ?? null, parts: r.parts ?? null, internal_notes: r.internalNotes ?? null }))],
+        ['repairs', batch.repairs.map((r) => ({ id: r.id, company_id: companyId, created_at: r.createdAt, ...fromRepairPatch(hasPayments ? r : { ...r, paidAt: undefined }), ...(hasPayments ? { paid_at: r.paidAt ?? null } : {}), diagnosis: r.diagnosis ?? null, work_done: r.workDone ?? null, parts: r.parts ?? null, internal_notes: r.internalNotes ?? null }))],
       ] as const
       let done = 0
       try {
@@ -516,7 +510,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
       // Se recarga para traer los números de reparación que asigna la base de datos
       await fetchAll()
     },
-    [needsNetwork, db, companyId, removeBatch, fetchAll, fail],
+    [needsNetwork, db, companyId, hasPayments, removeBatch, fetchAll, fail],
   )
 
   const undoImport = useCallback(
@@ -558,6 +552,7 @@ export function SupabaseDataProvider({ db, session, children }: { db: SupabaseCl
         mode: 'cloud',
         hasAgenda: data.hasAgenda,
         hasBranding: data.hasBranding,
+        hasPayments: data.hasPayments ?? false,
         pending,
         failed,
         retryFailed,

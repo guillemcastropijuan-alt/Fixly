@@ -5,6 +5,8 @@
   --color-brand: #1d5bd8;
   --color-brand-dark: #1747ab;
   --color-canvas: #f4f6f9;
+  /* Gris de los textos secundarios, algo más oscuro para leerse bien a pleno sol */
+  --color-slate-500: #586579;
 }
 
 html {

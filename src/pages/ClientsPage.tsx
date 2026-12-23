@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { LongList } from '../components/LongList'
+import { useSearch } from '../hooks/useSearch'
 import { useData } from '../data/api'
 import { matches } from '../lib/format'
 import { OPEN } from '../lib/status'
-import { EmptyState, Fab, LinkButton, List, ListRow, PageHeader, SearchInput } from '../components/ui'
+import { EmptyState, Fab, LinkButton, ListRow, PageHeader, SearchInput } from '../components/ui'
 
 function initials(name: string) {
   return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
@@ -10,7 +12,7 @@ function initials(name: string) {
 
 export function ClientsPage() {
   const { clients, repairs } = useData()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useSearch()
 
   const list = useMemo(
     () =>
@@ -32,8 +34,9 @@ export function ClientsPage() {
         <SearchInput value={query} onChange={setQuery} placeholder="Nombre, teléfono o dirección" />
         <div className="mt-4">
           {list.length ? (
-            <List>
-              {list.map((c) => {
+            <LongList
+              items={list}
+              row={(c) => {
                 const open = openByClient.get(c.id)
                 return (
                   <ListRow
@@ -45,8 +48,8 @@ export function ClientsPage() {
                     right={open ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">{open} abierta{open > 1 ? 's' : ''}</span> : undefined}
                   />
                 )
-              })}
-            </List>
+              }}
+            />
           ) : (
             clients.length ? (
               <EmptyState icon="users" title="Sin resultados" text="Prueba con otro nombre o teléfono." />

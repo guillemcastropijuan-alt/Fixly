@@ -2,8 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Appliance, Attachment, Client, Quote, Repair } from '../types'
 import { idb } from '../lib/idb'
 import { deliveredAfter } from '../lib/warranty'
-import type { RepairPatch } from './api'
-import { fromAppliance, fromClient, fromRepairPatch } from './mappers'
+import type { QuotePatch, RepairPatch } from './api'
+import { fromAppliance, fromClient, fromQuoteItems, fromQuotePatch, fromRepairPatch } from './mappers'
 
 // Cola de cambios. Todo lo que un técnico hace en casa del cliente pasa por aquí:
 // primero se guarda en el móvil y después se sube, en el mismo orden. Los
@@ -14,6 +14,8 @@ export type Change =
   | { type: 'addAppliance'; appliance: Appliance }
   | { type: 'addRepair'; repair: Repair }
   | { type: 'updateRepair'; id: string; patch: RepairPatch }
+  | { type: 'addQuote'; quote: Quote }
+  | { type: 'updateQuote'; id: string; patch: QuotePatch }
   | { type: 'addPhoto'; attachment: Omit<Attachment, 'url'>; bytes: ArrayBuffer }
   | { type: 'deletePhoto'; id: string; repairId: string; storagePath?: string }
 
@@ -56,6 +58,10 @@ export function applyChange<T extends Collections>(d: T, c: Change): T {
           r.id === c.id ? { ...r, ...c.patch, ...(c.patch.status && c.patch.status !== r.status ? { deliveredAt: deliveredAfter(c.patch.status) } : {}) } : r,
         ),
       }
+    case 'addQuote':
+      return { ...d, quotes: add(d.quotes, c.quote) }
+    case 'updateQuote':
+      return { ...d, quotes: d.quotes.map((q) => (q.id === c.id ? { ...q, ...c.patch } : q)) }
     default:
       return d
   }
@@ -95,7 +101,43 @@ function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T> {
 
 const ALREADY_THERE = '23505' // clave repetida: un envío anterior sí llegó
 
-/** Envía un cambio. Devuelve el número de la reparación si se acaba de crear. */
+/** Lo que tiene que existir ya en el servidor para que este cambio tenga sentido. */
+export function needs(c: Change): (string | undefined)[] {
+  switch (c.type) {
+    case 'addClient':
+      return []
+    case 'addAppliance':
+      return [c.appliance.clientId]
+    case 'addRepair':
+      return [c.repair.clientId, c.repair.applianceId]
+    case 'addQuote':
+      return [c.quote.clientId, c.quote.repairId]
+    case 'updateRepair':
+    case 'updateQuote':
+      return [c.id]
+    case 'addPhoto':
+      return [c.attachment.repairId]
+    case 'deletePhoto':
+      return [c.repairId]
+  }
+}
+
+/** Identificador de lo que crea este cambio, si crea algo. */
+export function creates(c: Change) {
+  if (c.type === 'addClient') return c.client.id
+  if (c.type === 'addAppliance') return c.appliance.id
+  if (c.type === 'addRepair') return c.repair.id
+  return c.type === 'addQuote' ? c.quote.id : undefined
+}
+
+/** Une dos ediciones seguidas de lo mismo. */
+export function merge(a: Change, b: Change): Change | null {
+  if (a.type === 'updateRepair' && b.type === 'updateRepair' && a.id === b.id) return { ...a, patch: { ...a.patch, ...b.patch } }
+  if (a.type === 'updateQuote' && b.type === 'updateQuote' && a.id === b.id) return { ...a, patch: { ...a.patch, ...b.patch } }
+  return null
+}
+
+/** Envía un cambio. Devuelve el número de la reparación o presupuesto si se acaba de crear. */
 export async function sendChange(db: SupabaseClient, companyId: string, c: Change): Promise<{ reference?: string }> {
   const check = (r: { error: DbError | null }, okCode?: string) => {
     if (r.error && r.error.code !== okCode) throw r.error
@@ -123,6 +165,26 @@ export async function sendChange(db: SupabaseClient, companyId: string, c: Chang
     case 'updateRepair':
       check(await withTimeout(db.from('repairs').update(fromRepairPatch(c.patch)).eq('id', c.id), 20000))
       return {}
+    case 'addQuote': {
+      const q = c.quote
+      check(
+        await withTimeout(
+          db.from('quotes').insert({ id: q.id, company_id: companyId, client_id: q.clientId, repair_id: q.repairId ?? null, description: q.description, vat_rate: q.vatRate, issued_on: q.issuedOn }),
+          20000,
+        ),
+        ALREADY_THERE,
+      )
+      if (q.items.length) check(await withTimeout(db.rpc('save_quote_items', { p_quote_id: q.id, p_items: fromQuoteItems(q.items) }), 20000))
+      const res = await withTimeout(db.from('quotes').select('reference').eq('id', q.id).single(), 20000)
+      check(res)
+      return { reference: res.data?.reference }
+    }
+    case 'updateQuote': {
+      const row = fromQuotePatch(c.patch)
+      if (Object.keys(row).length) check(await withTimeout(db.from('quotes').update(row).eq('id', c.id), 20000))
+      if (c.patch.items) check(await withTimeout(db.rpc('save_quote_items', { p_quote_id: c.id, p_items: fromQuoteItems(c.patch.items) }), 20000))
+      return {}
+    }
     case 'addPhoto': {
       const a = c.attachment
       const up = await withTimeout(db.storage.from('attachments').upload(a.storagePath!, new Blob([c.bytes], { type: a.mimeType }), { contentType: a.mimeType || undefined, upsert: false }), 90000)

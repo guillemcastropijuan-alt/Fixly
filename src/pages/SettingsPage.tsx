@@ -3,6 +3,7 @@ import type { CompanySettings } from '../types'
 import { useData } from '../data/api'
 import { mockCompany } from '../data/mock'
 import { BrandSettings } from '../components/BrandSettings'
+import { NumberInput } from '../components/NumberInput'
 import { Icon } from '../components/Icon'
 import { Button, Card, Field, List, ListRow, PageHeader, Section, TextInput } from '../components/ui'
 
@@ -10,7 +11,7 @@ export function SettingsPage() {
   const { mode, company, updateCompany, resetDemo, userEmail, signOut } = useData()
   const [draft, setDraft] = useState(company)
   const set = (k: keyof CompanySettings) => (e: { target: { value: string } }) =>
-    setDraft((d) => ({ ...d, [k]: k === 'defaultVat' ? Number(e.target.value) : e.target.value }))
+    setDraft((d) => ({ ...d, [k]: e.target.value }))
 
   const save = () => {
     const patch: Partial<CompanySettings> = {}
@@ -67,7 +68,7 @@ export function SettingsPage() {
                 <TextInput type="tel" value={draft.phone} onChange={set('phone')} onBlur={save} />
               </Field>
               <Field label="IVA por defecto (%)">
-                <TextInput type="number" inputMode="decimal" min={0} max={100} value={draft.defaultVat} onChange={set('defaultVat')} onBlur={save} />
+                <NumberInput max={100} value={draft.defaultVat} onChange={(n) => setDraft((d) => ({ ...d, defaultVat: n }))} onBlur={save} />
               </Field>
             </div>
             <Field label="Correo">
@@ -110,7 +111,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        <p className="mt-8 text-center text-xs text-slate-400">Bolty · versión 0.9.1</p>
+        <p className="mt-8 text-center text-xs text-slate-500">Bolty · versión 1.0</p>
       </div>
     </>
   )

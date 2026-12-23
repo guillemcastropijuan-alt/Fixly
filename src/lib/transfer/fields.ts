@@ -6,7 +6,7 @@ import type { Cell } from './readFile'
 export type FieldKey =
   | 'name' | 'surname' | 'phone' | 'email' | 'address' | 'postalCode' | 'city' | 'clientNotes'
   | 'type' | 'brand' | 'model' | 'serial' | 'purchaseDate' | 'applianceNotes'
-  | 'reference' | 'date' | 'problem' | 'diagnosis' | 'workDone' | 'parts' | 'laborCost' | 'partsCost' | 'baseTotal' | 'status' | 'repairNotes'
+  | 'reference' | 'date' | 'problem' | 'diagnosis' | 'workDone' | 'parts' | 'laborCost' | 'partsCost' | 'baseTotal' | 'status' | 'paid' | 'repairNotes'
 
 export type FieldGroup = 'Cliente' | 'Electrodoméstico' | 'Reparación'
 
@@ -37,6 +37,7 @@ export const FIELDS: { key: FieldKey; label: string; group: FieldGroup; aliases:
   { key: 'partsCost', label: 'Coste de piezas (€, sin IVA)', group: 'Reparación', aliases: ['coste de piezas', 'coste piezas', 'importe piezas', 'importe materiales', 'piezas sin iva', 'parts cost'] },
   { key: 'baseTotal', label: 'Importe total (€, sin IVA)', group: 'Reparación', aliases: ['total sin iva', 'importe sin iva', 'base imponible', 'subtotal'] },
   { key: 'status', label: 'Estado', group: 'Reparación', aliases: ['estado', 'estado reparacion', 'estado de la reparacion', 'situacion', 'status', 'estat'] },
+  { key: 'paid', label: 'Cobrada (sí/no)', group: 'Reparación', aliases: ['cobrada', 'cobrado', 'pagada', 'pagado', 'cobro', 'paid'] },
   { key: 'repairNotes', label: 'Notas internas', group: 'Reparación', aliases: ['notas internas', 'notas reparacion', 'notas de la reparacion'] },
 ]
 

@@ -7,9 +7,9 @@ import { Sheet } from './ui'
 export function StatusBadge({ status }: { status: RepairStatus }) {
   const s = STATUS_STYLE[status]
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${s.badge}`}>
-      <span className={`size-1.5 rounded-full ${s.dot}`} />
-      {STATUS_LABEL[status]}
+    <span className={`inline-flex max-w-full items-center gap-1.5 overflow-hidden rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${s.badge}`}>
+      <span className={`size-1.5 shrink-0 rounded-full ${s.dot}`} />
+      <span className="truncate">{STATUS_LABEL[status]}</span>
     </span>
   )
 }
@@ -28,13 +28,13 @@ export function StatusControl({ status, onChange }: { status: RepairStatus; onCh
           className="flex h-12 min-w-0 flex-1 items-center justify-between gap-1 rounded-xl bg-white px-3 ring-1 ring-slate-200 active:bg-slate-50"
           aria-label="Cambiar estado"
         >
-          <StatusBadge status={status} />
+          <span className="min-w-0"><StatusBadge status={status} /></span>
           <Icon name="chevronDown" className="size-5 shrink-0 text-slate-400" />
         </button>
         {next && (
           <button
             onClick={() => onChange(next)}
-            className="h-12 max-w-[55%] shrink-0 truncate rounded-xl bg-brand px-3 text-sm font-semibold text-white active:bg-brand-dark"
+            className="h-12 max-w-[50%] shrink-0 truncate rounded-xl bg-brand px-3 text-sm font-semibold text-white active:bg-brand-dark"
           >
             → {STATUS_LABEL[next]}
           </button>

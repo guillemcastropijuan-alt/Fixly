@@ -203,7 +203,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => setState(initialState()), [])
 
   const api = useMemo<DataApi>(
-    () => ({ mode: 'demo', hasAgenda: true, hasBranding: true, pending: 0, failed: 0, ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo }),
+    () => ({ mode: 'demo', hasAgenda: true, hasBranding: true, hasPayments: true, pending: 0, failed: 0, ...state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo }),
     [state, addClient, updateClient, deleteClient, addAppliance, updateAppliance, deleteAppliance, addRepair, updateRepair, setRepairStatus, deleteRepair, updateCompany, addQuote, updateQuote, deleteQuote, listAttachments, addAttachment, deleteAttachment, importBatch, undoImport, resetDemo],
   )
 

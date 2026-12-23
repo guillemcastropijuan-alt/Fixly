@@ -4,7 +4,7 @@ import { stopIfExample } from '../data/mock'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
 import { QuoteRow } from '../components/QuoteRow'
-import { Card, EmptyState, HeaderLink, InfoRow, LinkButton, List, ListRow, PageHeader, Section } from '../components/ui'
+import { Card, EmptyState, HeaderLink, InfoRow, LinkButton, List, ListRow, PageHeader, Section, sectionLink } from '../components/ui'
 
 export function ClientDetailPage() {
   const { id } = useParams()
@@ -31,7 +31,7 @@ export function ClientDetailPage() {
       <PageHeader title={client.name} back action={<HeaderLink to={`/clientes/${client.id}/editar`} icon="edit" label="Editar cliente" />} />
       <div className="px-4 md:px-0">
         <div className="grid grid-cols-2 gap-2.5">
-          <a href={`tel:${tel}`} onClick={(e) => stopIfExample(client.id, e)} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white active:bg-emerald-700">
+          <a href={`tel:${tel}`} onClick={(e) => stopIfExample(client.id, e)} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 font-semibold text-white active:bg-emerald-800">
             <Icon name="phone" /> Llamar
           </a>
           <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white font-semibold ring-1 ring-slate-200 active:bg-slate-50">
@@ -54,7 +54,7 @@ export function ClientDetailPage() {
           Nueva reparación
         </LinkButton>
 
-        <Section title={`Electrodomésticos (${own.length})`} action={<Link to={`/electrodomesticos/nuevo?cliente=${client.id}`} className="text-sm font-medium text-brand">Añadir</Link>}>
+        <Section title={`Electrodomésticos (${own.length})`} action={<Link to={`/electrodomesticos/nuevo?cliente=${client.id}`} className={sectionLink}>Añadir</Link>}>
           {own.length ? (
             <List>
               {own.map((a) => (
@@ -78,7 +78,7 @@ export function ClientDetailPage() {
           )}
         </Section>
 
-        <Section title={`Presupuestos (${clientQuotes.length})`} action={<Link to={`/presupuestos/nuevo?cliente=${client.id}`} className="text-sm font-medium text-brand">Crear</Link>}>
+        <Section title={`Presupuestos (${clientQuotes.length})`} action={<Link to={`/presupuestos/nuevo?cliente=${client.id}`} className={sectionLink}>Crear</Link>}>
           {clientQuotes.length ? (
             <List>
               {clientQuotes.map((q) => (

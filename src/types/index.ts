@@ -50,6 +50,8 @@ export interface Repair {
   visitAt?: string
   /** Cuándo se entregó (ISO); cuenta para la garantía. */
   deliveredAt?: string
+  /** Cuándo se cobró (ISO). Vacío = sin cobrar. */
+  paidAt?: string
 }
 
 export interface CompanySettings {

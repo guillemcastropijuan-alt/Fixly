@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useData, useLookup } from '../data/api'
 import { dayKey, todayKey, formatTime, formatVisit, openVisits } from '../lib/visits'
+import { formatMoney } from '../lib/format'
+import { isUnpaid, sumTotals } from '../lib/payments'
 import { IN_PROGRESS } from '../lib/status'
 import { Icon } from '../components/Icon'
 import { RepairRow } from '../components/RepairRow'
-import { LinkButton, List, PageHeader, Section } from '../components/ui'
+import { LinkButton, List, PageHeader, Section, sectionLink } from '../components/ui'
 
 function greeting() {
   const h = new Date().getHours()
@@ -14,7 +16,8 @@ function greeting() {
 }
 
 export function HomePage() {
-  const { repairs, company, quotes, hasAgenda } = useData()
+  const { repairs, company, quotes, hasAgenda, hasPayments } = useData()
+  const unpaid = hasPayments ? repairs.filter(isUnpaid) : []
   const { client } = useLookup()
   const today = todayKey()
   const visits = openVisits(repairs)
@@ -70,6 +73,17 @@ export function HomePage() {
           </Link>
         )}
 
+        {unpaid.length > 0 && (
+          <Link to="/reparaciones?filtro=por-cobrar" className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200/80 active:bg-slate-50">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-lg font-bold text-amber-700">€</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Por cobrar: {formatMoney(sumTotals(unpaid, company.defaultVat ?? 21))}</span>
+              <span className="block truncate text-sm text-slate-500">{unpaid.length} {unpaid.length === 1 ? 'reparación terminada' : 'reparaciones terminadas'}</span>
+            </span>
+            <Icon name="chevronRight" className="size-5 text-slate-300" />
+          </Link>
+        )}
+
         <Link to="/presupuestos" className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200/80 active:bg-slate-50">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">
             <Icon name="file" />
@@ -87,7 +101,7 @@ export function HomePage() {
         <Section
           title="Últimas reparaciones"
           action={
-            <Link to="/reparaciones" className="flex items-center text-sm font-medium text-brand">
+            <Link to="/reparaciones" className={sectionLink}>
               Ver todas <Icon name="chevronRight" className="size-4" />
             </Link>
           }

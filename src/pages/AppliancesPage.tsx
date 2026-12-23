@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { LongList } from '../components/LongList'
+import { useSearch } from '../hooks/useSearch'
 import { useData, useLookup } from '../data/api'
 import { matches } from '../lib/format'
-import { EmptyState, List, ListRow, PageHeader, SearchInput } from '../components/ui'
+import { EmptyState, ListRow, PageHeader, SearchInput } from '../components/ui'
 import { Icon } from '../components/Icon'
 
 export function AppliancesPage() {
   const { appliances, repairs } = useData()
   const { client } = useLookup()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useSearch()
 
   const list = useMemo(
     () =>
@@ -29,8 +31,9 @@ export function AppliancesPage() {
         <SearchInput value={query} onChange={setQuery} placeholder="Tipo, marca, modelo o nº de serie" />
         <div className="mt-4">
           {list.length ? (
-            <List>
-              {list.map((a) => {
+            <LongList
+              items={list}
+              row={(a) => {
                 const n = repairCount.get(a.id) ?? 0
                 return (
                   <ListRow
@@ -38,14 +41,14 @@ export function AppliancesPage() {
                     to={`/electrodomesticos/${a.id}`}
                     leading={<span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500"><Icon name="appliance" /></span>}
                     title={`${a.type} ${a.brand}`}
-                    detail={`${a.model} · ${client(a.clientId)?.name ?? ''}`}
-                    right={n ? <span className="text-xs font-medium text-slate-400">{n} rep.</span> : undefined}
+                    detail={[a.model, client(a.clientId)?.name].filter(Boolean).join(' · ')}
+                    right={n ? <span className="text-xs font-medium text-slate-500">{n} rep.</span> : undefined}
                   />
                 )
-              })}
-            </List>
+              }}
+            />
           ) : (
-            <EmptyState icon="appliance" title="Sin resultados" text="Los electrodomésticos se añaden desde la ficha del cliente o al crear una reparación." />
+            <EmptyState icon="appliance" title="Sin resultados" text={query ? 'Prueba con otra búsqueda.' : 'Los electrodomésticos se añaden desde la ficha del cliente o al crear una reparación.'} />
           )}
         </div>
       </div>
