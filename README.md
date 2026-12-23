@@ -70,6 +70,7 @@ npm run lint
    - `20261222200000_agenda_y_garantia.sql`
    - `20261222230000_logo_y_color.sql`
    - `20261223010000_cobros.sql`
+   - `20261223020000_seguridad.sql`
 3. Copia `.env.example` como `.env.local` y rellena:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (la clave **anon/publishable**)
